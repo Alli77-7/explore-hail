@@ -38,6 +38,13 @@ function normalizePhone(value) {
 }
 
 const bookingAttempts = new Map();
+const categoryLabels = {
+    hotel: { en: 'Hotel', ar: 'فندق' },
+    restaurant: { en: 'Restaurant', ar: 'مطعم' },
+    cafe: { en: 'Cafe', ar: 'مقهى' },
+    tour: { en: 'Tour', ar: 'جولة' },
+    cars: { en: 'Trip cars', ar: 'سيارات وتجهيز رحلات' },
+};
 function isBookingRateLimited(key) {
     const now = Date.now();
     const recent = (bookingAttempts.get(key) || []).filter(timestamp => now - timestamp < 10 * 60 * 1000);
@@ -127,7 +134,7 @@ app.get("/api/booking", async (req, res) => {
 
 // Refresh stored provider ratings from Google Places (New).
 // This is intentionally manual so normal page visits never create Google API charges.
-app.post("/api/booking/ratings/sync", async (req, res) => {
+app.post("/api/booking/ratings/sync", requireAuth, requireAdmin, requireDatabase, async (req, res) => {
     try {
         const result = await syncGoogleRatings(db);
         res.json(result);
@@ -250,7 +257,7 @@ app.get('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asyn
                     sp.type_label_ar, sp.contact_info, sp.location, sp.location_ar, sp.rating,
                     sp.price_range, sp.price_range_ar, sp.image_url, u.id AS user_id, u.username, u.email,
                     u.full_name, u.user_type
-             FROM service_providers sp JOIN users u ON u.id = sp.user_id ORDER BY sp.id DESC`,
+             FROM service_providers sp LEFT JOIN users u ON u.id = sp.user_id ORDER BY sp.id DESC`,
         );
         res.json(rows);
     } catch (error) { console.error('Admin providers failed:', error.message); res.status(500).json({ error: 'Failed to load providers' }); }
@@ -261,43 +268,141 @@ app.post('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asy
     if (!username?.trim() || !password || password.length < 8 || !fullName?.trim() || !businessName?.trim() || !['hotel', 'restaurant', 'cafe', 'tour', 'cars'].includes(category)) {
         return res.status(400).json({ error: 'Username, password (8+), names, and valid category are required' });
     }
-    const connection = db.promise();
+    const connection = await db.promise().getConnection();
     try {
+        await connection.beginTransaction();
         const hash = await bcrypt.hash(password, 12);
         const email = `${username.trim().toLowerCase()}@explore-hail.local`;
         const [userResult] = await connection.execute(
             `INSERT INTO users (full_name, email, username, password, user_type) VALUES (?, ?, ?, ?, 'provider')`,
             [fullName.trim(), email, username.trim().toLowerCase(), hash],
         );
-        const slug = username.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-        await connection.execute(
+        const baseSlug = username.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `provider-${userResult.insertId}`;
+        let slug = baseSlug;
+        let suffix = 2;
+        while (true) {
+            const [existing] = await connection.execute('SELECT id FROM service_providers WHERE slug = ? LIMIT 1', [slug]);
+            if (!existing.length) break;
+            slug = `${baseSlug}-${suffix++}`;
+        }
+        const labels = categoryLabels[category];
+        const [providerResult] = await connection.execute(
             `INSERT INTO service_providers
              (user_id, slug, business_name, name_ar, category, type_label, type_label_ar, description,
               contact_info, rating, price_range, price_range_ar, location, location_ar, image_url)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '/uploads/services/default.svg')`,
-            [userResult.insertId, slug, businessName.trim(), nameAr || businessName.trim(), category, typeLabel || category, typeLabelAr || typeLabel || category, `${businessName.trim()} service`, contact || '', price || '', priceAr || price || '', location || 'Hail, Saudi Arabia', locationAr || 'حائل، المملكة العربية السعودية'],
+            [userResult.insertId, slug, businessName.trim(), nameAr || businessName.trim(), category, typeLabel || labels.en, typeLabelAr || labels.ar, `${businessName.trim()} service`, contact || '', price || '', priceAr || price || '', location || 'Hail, Saudi Arabia', locationAr || 'حائل، المملكة العربية السعودية'],
         );
-        res.status(201).json({ slug });
+        await connection.commit();
+        res.status(201).json({ id: providerResult.insertId, slug });
     } catch (error) {
+        await connection.rollback();
         const duplicate = error.code === 'ER_DUP_ENTRY';
         res.status(duplicate ? 409 : 500).json({ error: duplicate ? 'Username or provider already exists' : 'Failed to create provider' });
+    } finally { connection.release(); }
+});
+
+app.post('/api/admin/services', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
+    const { businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr } = req.body || {};
+    if (!businessName?.trim() || !nameAr?.trim() || !['hotel', 'restaurant', 'cafe', 'tour', 'cars'].includes(category)) {
+        return res.status(400).json({ error: 'Business name, Arabic name, and valid category are required' });
+    }
+    const connection = db.promise();
+    try {
+        const baseSlug = businessName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `establishment-${Date.now()}`;
+        let slug = baseSlug;
+        let suffix = 2;
+        while (true) {
+            const [existing] = await connection.execute('SELECT id FROM service_providers WHERE slug = ? LIMIT 1', [slug]);
+            if (!existing.length) break;
+            slug = `${baseSlug}-${suffix++}`;
+        }
+        const labels = categoryLabels[category];
+        const [result] = await connection.execute(
+            `INSERT INTO service_providers
+             (user_id, slug, business_name, name_ar, category, type_label, type_label_ar, description,
+              contact_info, rating, price_range, price_range_ar, location, location_ar, image_url)
+             VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '/uploads/services/default.svg')`,
+            [slug, businessName.trim(), nameAr.trim(), category, typeLabel || labels.en, typeLabelAr || labels.ar, `${businessName.trim()} service`, contact || '', price || '', priceAr || price || '', location || '', locationAr || location || ''],
+        );
+        res.status(201).json({ id: result.insertId, slug, hasAccount: false });
+    } catch (error) {
+        console.error('Public service creation failed:', error.message);
+        res.status(500).json({ error: 'Failed to create service' });
     }
 });
 
-app.patch('/api/admin/providers/:id', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
-    const { businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr, password } = req.body || {};
+app.post('/api/admin/providers/:sourceId/link-to/:targetId', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
+    const connection = await db.promise().getConnection();
+    let transactionStarted = false;
     try {
+        await connection.beginTransaction();
+        transactionStarted = true;
+        const [rows] = await connection.execute(
+            `SELECT id, user_id FROM service_providers WHERE id IN (?, ?) FOR UPDATE`,
+            [req.params.sourceId, req.params.targetId],
+        );
+        const source = rows.find(row => String(row.id) === String(req.params.sourceId));
+        const target = rows.find(row => String(row.id) === String(req.params.targetId));
+        if (!source || !target) { const error = new Error('Establishment not found'); error.code = 'NOT_FOUND'; throw error; }
+        if (!source.user_id) { const error = new Error('Account provider not found'); error.code = 'ACCOUNT_NOT_FOUND'; throw error; }
+        if (target.user_id) { const error = new Error('Establishment already has an account'); error.code = 'ALREADY_LINKED'; throw error; }
+        await connection.execute('UPDATE service_providers SET user_id = ? WHERE id = ?', [source.user_id, target.id]);
+        await connection.execute('DELETE FROM service_providers WHERE id = ?', [source.id]);
+        await connection.commit();
+        res.json({ id: target.id, linked: true });
+    } catch (error) {
+        if (transactionStarted) await connection.rollback();
+        const status = ['NOT_FOUND', 'ACCOUNT_NOT_FOUND', 'ALREADY_LINKED'].includes(error.code) ? 409 : 500;
+        res.status(status).json({ error: error.message || 'Failed to link provider account' });
+    } finally { connection.release(); }
+});
+
+app.patch('/api/admin/providers/:id', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
+    const { fullName, businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr, password } = req.body || {};
+    if (!fullName?.trim() || !businessName?.trim() || !nameAr?.trim() || !['hotel', 'restaurant', 'cafe', 'tour', 'cars'].includes(category)) {
+        return res.status(400).json({ error: 'Business name, Arabic name, and valid category are required' });
+    }
+    try {
+        const labels = categoryLabels[category];
         const [result] = await db.promise().execute(
             `UPDATE service_providers SET business_name=?, name_ar=?, category=?, type_label=?, type_label_ar=?, contact_info=?, location=?, location_ar=?, price_range=?, price_range_ar=? WHERE id=?`,
-            [businessName, nameAr, category, typeLabel, typeLabelAr, contact || '', location || '', locationAr || '', price || '', priceAr || '', req.params.id],
+            [businessName.trim(), nameAr.trim(), category, typeLabel || labels.en, typeLabelAr || labels.ar, contact || '', location || '', locationAr || location || '', price || '', priceAr || price || '', req.params.id],
         );
         if (!result.affectedRows) return res.status(404).json({ error: 'Provider not found' });
-        if (password) {
+        await db.promise().execute('UPDATE users u JOIN service_providers sp ON sp.user_id=u.id SET u.full_name=? WHERE sp.id=?', [fullName.trim(), req.params.id]);
+        if (password && result.affectedRows) {
             const hash = await bcrypt.hash(password, 12);
             await db.promise().execute('UPDATE users u JOIN service_providers sp ON sp.user_id=u.id SET u.password=? WHERE sp.id=?', [hash, req.params.id]);
         }
         res.json({ updated: true });
     } catch (error) { res.status(500).json({ error: 'Failed to update provider' }); }
+});
+
+app.delete('/api/admin/providers/:id', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
+    const connection = await db.promise().getConnection();
+    try {
+        await connection.beginTransaction();
+        const [rows] = await connection.execute('SELECT user_id, image_url FROM service_providers WHERE id = ? LIMIT 1', [req.params.id]);
+        if (!rows.length) {
+            await connection.rollback();
+            return res.status(404).json({ error: 'Provider not found' });
+        }
+        await connection.execute('DELETE FROM service_providers WHERE id = ?', [req.params.id]);
+        if (rows[0].user_id) await connection.execute('DELETE FROM users WHERE id = ?', [rows[0].user_id]);
+        await connection.commit();
+        const imageUrl = rows[0].image_url || '';
+        if (imageUrl.startsWith('/uploads/services/') && !imageUrl.endsWith('/default.svg')) {
+            fs.unlink(path.join(__dirname, '..', imageUrl.replace(/^\/+/, '')), () => {});
+        }
+        res.json({ deleted: true });
+    } catch (error) {
+        await connection.rollback();
+        console.error('Provider delete failed:', error.message);
+        res.status(500).json({ error: 'Failed to delete provider' });
+    } finally {
+        connection.release();
+    }
 });
 
 app.post('/api/admin/providers/:id/image', requireAuth, requireAdmin, requireDatabase, (req, res) => {
@@ -311,6 +416,7 @@ app.post('/api/admin/providers/:id/image', requireAuth, requireAdmin, requireDat
         if (!req.file) return res.status(400).json({ error: 'An image is required' });
         try {
             const imageUrl = `/uploads/services/${req.file.filename}`;
+            const [previousRows] = await db.promise().execute('SELECT image_url FROM service_providers WHERE id = ?', [req.params.id]);
             const [result] = await db.promise().execute(
                 'UPDATE service_providers SET image_url = ? WHERE id = ?',
                 [imageUrl, req.params.id],
@@ -318,6 +424,10 @@ app.post('/api/admin/providers/:id/image', requireAuth, requireAdmin, requireDat
             if (!result.affectedRows) {
                 fs.unlinkSync(req.file.path);
                 return res.status(404).json({ error: 'Provider not found' });
+            }
+            const previousImage = previousRows[0]?.image_url || '';
+            if (previousImage.startsWith('/uploads/services/') && !previousImage.endsWith('/default.svg')) {
+                fs.unlink(path.join(__dirname, '..', previousImage.replace(/^\/+/, '')), () => {});
             }
             res.json({ imageUrl });
         } catch (error) {

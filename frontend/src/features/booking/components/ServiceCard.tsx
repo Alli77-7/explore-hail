@@ -29,8 +29,8 @@ export default function ServiceCard({ service, isSelected, onSelect }: ServiceCa
           <div className="service-rating"><Rating value={service.rating} />{service.googleRatingCount ? <small>({service.googleRatingCount})</small> : null}</div>
         </div>
         <p>{pick(service.typeLabel, service.typeLabelAr)}</p>
-        <p>⌖ {pick(service.location, service.locationAr)}</p>
-        <p dir="ltr" className="service-contact">☎ {service.contact}</p>
+        {pick(service.location, service.locationAr) && <p>⌖ {pick(service.location, service.locationAr)}</p>}
+        {service.contact && <p dir="ltr" className="service-contact">☎ {service.contact}</p>}
         <div className="service-card-footer">
           <Button size="sm" variant={isSelected ? 'ghost' : 'primary'}>
             {isSelected ? `✓ ${t('selected')}` : `${t('selectService')} →`}

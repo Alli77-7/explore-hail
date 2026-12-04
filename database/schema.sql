@@ -8,6 +8,7 @@ CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
+    username VARCHAR(80) NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     user_type ENUM('tourist', 'provider', 'admin') NOT NULL DEFAULT 'tourist',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -16,7 +17,9 @@ CREATE TABLE users (
 CREATE TABLE attractions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(150) NOT NULL,
+    name_ar VARCHAR(150),
     description TEXT,
+    description_ar TEXT,
     google_map_url VARCHAR(500),
     category VARCHAR(50),
     rating DECIMAL(2, 1) DEFAULT 0.0,
@@ -41,14 +44,25 @@ CREATE TABLE inscriptions (
 
 CREATE TABLE service_providers (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
+    user_id INT NULL,
+    slug VARCHAR(80) UNIQUE,
     business_name VARCHAR(150) NOT NULL,
+    name_ar VARCHAR(150),
     category VARCHAR(50),
+    type_label VARCHAR(100),
+    type_label_ar VARCHAR(100),
     description TEXT,
     contact_info VARCHAR(100),
     rating DECIMAL(2, 1) DEFAULT 0.0,
     price_range VARCHAR(50),
+    price_range_ar VARCHAR(100),
+    location VARCHAR(200),
+    location_ar VARCHAR(200),
     image_url VARCHAR(500),
+    google_place_id VARCHAR(120),
+    google_maps_url VARCHAR(500),
+    google_rating_count INT,
+    google_rating_updated_at DATETIME,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE
@@ -58,7 +72,12 @@ CREATE TABLE bookings (
     id INT AUTO_INCREMENT PRIMARY KEY,
     tourist_id INT NOT NULL,
     provider_id INT NOT NULL,
-    booking_date DATETIME NOT NULL,
+    booking_date DATETIME NULL,
+    check_in_date DATE NULL,
+    check_out_date DATE NULL,
+    room_type VARCHAR(80),
+    room_price DECIMAL(10, 2),
+    queue_position INT,
     -- جديد — يخزن قرار مقدم الخدمة عند رفض الحجز.
     status ENUM('pending', 'confirmed', 'rejected', 'cancelled', 'completed') NOT NULL DEFAULT 'pending',
     total_price DECIMAL(10, 2) NOT NULL,
