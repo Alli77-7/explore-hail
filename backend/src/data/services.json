@@ -61,7 +61,7 @@
     "priceAr": "180-350 ريال / شخص",
     "location": "Hail, Saudi Arabia",
     "locationAr": "حائل، المملكة العربية السعودية",
-    "image": "/uploads/services/restaurants/flox.svg"
+    "image": "/uploads/services/restaurants/flox.jpg"
   },
   {
     "id": "rumlah",
@@ -93,7 +93,7 @@
     "priceAr": "25-90 ريال",
     "location": "Hail, Saudi Arabia",
     "locationAr": "حائل، المملكة العربية السعودية",
-    "image": "/uploads/services/cafes/geisha.svg"
+    "image": "/uploads/services/cafes/geisha.jpg"
   },
   {
     "id": "sakura",
@@ -125,7 +125,7 @@
     "priceAr": "20-75 ريال",
     "location": "Hail, Saudi Arabia",
     "locationAr": "حائل، المملكة العربية السعودية",
-    "image": "/uploads/services/cafes/peacock.svg"
+    "image": "/uploads/services/cafes/peacock.jpg"
   },
   {
     "id": "eveness",
@@ -141,7 +141,7 @@
     "priceAr": "30-95 ريال",
     "location": "Hail, Saudi Arabia",
     "locationAr": "حائل، المملكة العربية السعودية",
-    "image": "/uploads/services/cafes/eveness.svg"
+    "image": "/uploads/services/cafes/eveness.jpg"
   },
   {
     "id": "al-tone",
@@ -157,7 +157,7 @@
     "priceAr": "25-100 ريال",
     "location": "Hail, Saudi Arabia",
     "locationAr": "حائل، المملكة العربية السعودية",
-    "image": "/uploads/services/cafes/al-tone.svg"
+    "image": "/uploads/services/cafes/al-tone.jpg"
   },
   {
     "id": "trip-cars",
@@ -173,6 +173,6 @@
     "priceAr": "250-1200 ريال",
     "location": "Hail, Saudi Arabia",
     "locationAr": "حائل، المملكة العربية السعودية",
-    "image": "/uploads/services/tours/trip-cars.svg"
+    "image": "/uploads/services/tours/trip-cars.jpg"
   }
 ]

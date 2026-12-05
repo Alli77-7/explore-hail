@@ -183,6 +183,9 @@ const en = {
 
   // Footer
   footerTagline: 'Discover more. Understand more. Experience Hail.',
+  footerPartnersLabel: 'Partners and national initiatives',
+  footerVisionAlt: 'Saudi Vision 2030 (opens the official website)',
+  footerAiYearAlt: 'Year of Artificial Intelligence 2026 (opens the SDAIA website)',
 };
 
 export type TranslationKey = keyof typeof en;
@@ -362,6 +365,9 @@ const ar: Record<TranslationKey, string> = {
   chooseDay: 'اختر اليوم',
 
   footerTagline: 'اكتشف أكثر، افهم أكثر، وعش تجربة حائل.',
+  footerPartnersLabel: 'الشركاء والمبادرات الوطنية',
+  footerVisionAlt: 'رؤية السعودية 2030 (يفتح الموقع الرسمي)',
+  footerAiYearAlt: 'عام الذكاء الاصطناعي 2026 (يفتح موقع سدايا)',
 };
 
 export const translations = { en, ar };
