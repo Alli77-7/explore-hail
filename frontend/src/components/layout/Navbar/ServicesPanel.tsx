@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import hotelImg from '../../../assets/images/hotels/golden-tulip.svg';
 import diningImg from '../../../assets/images/restaurants/roga-roko.svg';
-import cafeImg from '../../../assets/images/cafes/geisha.svg';
+import cafeImg from '../../../assets/images/cafes/geisha.jpg';
 import tourImg from '../../../assets/images/tours/rumlah.svg';
 import { useLanguage } from '../../../hooks/useLanguage';
 import type { NavigationPanelProps } from './navbar.types';

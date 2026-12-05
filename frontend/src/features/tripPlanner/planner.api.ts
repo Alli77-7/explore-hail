@@ -6,6 +6,7 @@ import { resolvePlace } from './planner.utils';
 import type {
   Interest,
   PlanInsight,
+  PlanRevision,
   SmartPlan,
   TripPace,
   TripPreferences,
@@ -40,7 +41,8 @@ interface SmartPlanResponse {
 
 export async function fetchSmartPlan(
   preferences: TripPreferences,
-  lang: Language
+  lang: Language,
+  revision?: PlanRevision
 ): Promise<SmartPlan> {
   const response = await fetch('/api/plan', {
     method: 'POST',
@@ -50,6 +52,7 @@ export async function fetchSmartPlan(
     body: JSON.stringify({
       ...preferences,
       lang,
+      revision,
     }),
   });
 
@@ -106,6 +109,7 @@ export async function fetchSmartPlan(
             ? [
                 {
                   ...place,
+                  placeId: activity.placeId,
                   time: activity.time,
                   reason: activity.reason,
                 },

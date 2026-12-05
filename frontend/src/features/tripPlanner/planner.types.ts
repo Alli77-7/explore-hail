@@ -16,6 +16,7 @@ export type ActivityKind = 'attraction' | 'restaurant' | 'cafe' | 'lunch' | 'res
 
 // نشاط واحد داخل اليوم، مثال: 09:00 جبال أجا
 export interface PlanActivity {
+  placeId?: string; // رقم المكان، نرسله للـ AI لما نطلب تعديل الخطة
   time: string;
   kind: ActivityKind;
   title: string;
@@ -24,6 +25,12 @@ export interface PlanActivity {
   mapsUrl?: string;
   // سبب اختيار النشاط (يجي من الخطة الذكية فقط، بلغة الطلب)
   reason?: string;
+}
+
+// طلب تعديل: وش ما عجب المستخدم + أماكن كل يوم في الخطة الحالية
+export interface PlanRevision {
+  feedback: string;
+  previous: string[][];
 }
 
 export interface PlanDay {

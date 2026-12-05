@@ -4,6 +4,8 @@
 ========================================================= */
 
 :root {
+  color-scheme: light;
+
   /* Layout */
   --navbar-height: 72px;
   --container-width: 1220px;
@@ -53,6 +55,10 @@
   --color-text-on-dark: #ffffff;
   --color-text-on-dark-muted: rgba(255, 255, 255, 0.76);
 
+  /* Scrollbar (شريط التمرير) */
+  --color-scrollbar: rgba(169, 106, 33, 0.28);
+  --color-scrollbar-hover: rgba(169, 106, 33, 0.6);
+
   /* Gradients */
   --gradient-gold: linear-gradient(135deg, var(--color-gold-light), var(--color-gold-deep));
   --gradient-dark: linear-gradient(135deg, var(--color-dark), #3c2a1e);
@@ -86,6 +92,9 @@
 
 /* الوضع الليلي: نغيّر قيم المتغيرات فقط، والمكوّنات تتحدّث تلقائياً */
 [data-theme='dark'] {
+  color-scheme: dark;
+  --color-scrollbar: rgba(242, 199, 109, 0.18);
+  --color-scrollbar-hover: rgba(242, 199, 109, 0.45);
   --color-sand: #0c111b;
   --color-text: #f7f3ea;
   --color-text-soft: #b7bec9;

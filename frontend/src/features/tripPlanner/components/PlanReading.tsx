@@ -56,7 +56,7 @@ export default function PlanReading({ plan }: { plan: SmartPlan }) {
         <h2 id="reading-title">{t('readingTitle')}</h2>
 
         {request ? (
-          <blockquote className="reading-quote">{highlightRequest(request, insights)}</blockquote>
+          <blockquote className="reading-quote" dir="auto">{highlightRequest(request, insights)}</blockquote>
         ) : (
           <p className="reading-empty">{t('readingNoRequest')}</p>
         )}
@@ -68,7 +68,7 @@ export default function PlanReading({ plan }: { plan: SmartPlan }) {
           {interestLabels.map(option => <li key={option.id}>{t(option.label)}</li>)}
         </ul>
 
-        {understanding.summary && <p className="reading-summary">{understanding.summary}</p>}
+        {understanding.summary && <p className="reading-summary" dir="auto">{understanding.summary}</p>}
       </div>
 
       <div className="reading-decisions">
@@ -81,8 +81,8 @@ export default function PlanReading({ plan }: { plan: SmartPlan }) {
           {insights.map((insight, index) => (
             <li key={index} className="reading-row">
               <span className="reading-number">{index + 1}</span>
-              <q>{insight.quote}</q>
-              <p>{insight.decision}</p>
+              <q dir="auto">{insight.quote}</q>
+              <p dir="auto">{insight.decision}</p>
             </li>
           ))}
         </ol>

@@ -56,6 +56,37 @@ body.no-scroll {
   overflow: hidden;
 }
 
+/* Scrollbar: رفيع وشبه مخفي، ويوضح لما تأشر عليه (لكل الموقع) */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* الحد الشفاف يخلي المقبض أنحف من عرض الشريط */
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--color-scrollbar) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background-color: var(--color-scrollbar-hover);
+}
+
+/* Firefox ما يدعم ::-webkit-scrollbar */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar) transparent;
+  }
+}
+
 /* Containers */
 .container {
   max-width: var(--container-width);

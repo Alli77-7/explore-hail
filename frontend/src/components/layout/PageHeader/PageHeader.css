@@ -41,9 +41,27 @@
   line-height: 1.8;
 }
 
+.page-header-compact {
+  margin-bottom: 24px;
+  padding: 26px 32px;
+}
+
+.page-header-compact .page-header-eyebrow {
+  display: none;
+}
+
+.page-header-compact h1 {
+  margin-bottom: 6px;
+  font-size: clamp(26px, 3vw, 36px);
+}
+
 @media (max-width: 600px) {
   .page-header {
     padding: 34px 24px;
     border-radius: var(--radius-md);
+  }
+
+  .page-header-compact {
+    padding: 22px 20px;
   }
 }

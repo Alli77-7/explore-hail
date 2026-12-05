@@ -23,9 +23,64 @@
   color: var(--color-gold-light);
 }
 
+/* شعارا رؤية 2030 وعام الذكاء الاصطناعي: SVG أبيض، كل واحد برابطه */
+.footer .footer-partners {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.footer-partner {
+  display: flex;
+  align-items: center;
+  padding-block: 4px;
+  opacity: 0.85;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+/* فاصل رفيع بين الشعارين */
+.footer-partner + .footer-partner {
+  margin-inline-start: 28px;
+  padding-inline-start: 28px;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.footer-partner:hover,
+.footer-partner:focus-visible {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.footer-partner:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.footer-partner img {
+  display: block;
+  width: auto;
+  height: 44px;
+}
+
 @media (max-width: 600px) {
   .footer {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .footer-partner img {
+    height: 38px;
+  }
+
+  .footer-partner + .footer-partner {
+    margin-inline-start: 20px;
+    padding-inline-start: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-partner {
+    transition: none;
   }
 }
