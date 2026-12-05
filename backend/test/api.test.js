@@ -610,6 +610,14 @@ describe('Imported establishments sharing a placeholder user', () => {
         assert.equal((await api('DELETE', `/api/admin/providers/${second}`, { token: adminToken })).status, 200);
         assert.equal(await exists(first), true);
     });
+
+    // Leave no "demo-..." restaurants behind in the services list.
+    after(async () => {
+        const providers = (await api('GET', '/api/admin/providers', { token: adminToken })).body;
+        for (const item of providers.filter(provider => String(provider.slug || '').startsWith('demo-'))) {
+            await api('DELETE', `/api/admin/providers/${item.id}`, { token: adminToken });
+        }
+    });
 });
 
 describe('Sign-in protection', () => {

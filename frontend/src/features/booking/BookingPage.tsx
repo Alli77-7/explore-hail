@@ -120,6 +120,7 @@ export default function BookingPage() {
       const booking = await addHotelBooking(request, service);
       saveBooking({ bookingId: booking.bookingId, phone: request.phone, name: service.name, nameAr: service.nameAr });
       showToast(t('hotelBookingSent').replace('{name}', pick(service.name, service.nameAr)).replace('{id}', String(booking.bookingId)));
+      setSelectedService(null);
       return true;
     }
     if (service.type === 'restaurant') {
@@ -128,6 +129,7 @@ export default function BookingPage() {
         saveTicket(ticket);
         enablePushIfAllowed({ ...ticket, savedAt: Date.now() });
         setHiddenTickets(current => current.filter(id => id !== bookingId));
+        setSelectedService(null); // the ticket above now shows the place in line
         requestAnimationFrame(() => document.getElementById('queue-tickets')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
       };
       try {
@@ -162,6 +164,7 @@ export default function BookingPage() {
       const created = await createBooking(request);
       saveBooking({ bookingId: created.bookingId, phone: request.phone, name: service.name, nameAr: service.nameAr });
       showToast(t('hotelBookingSent').replace('{name}', pick(service.name, service.nameAr)).replace('{id}', String(created.bookingId)));
+      setSelectedService(null);
       return true;
     } catch (error) {
       console.error(error);
