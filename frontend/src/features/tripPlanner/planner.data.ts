@@ -11,11 +11,26 @@ export const interestOptions: { id: Interest; label: TranslationKey }[] = [
   { id: 'food', label: 'interestFood' },
 ];
 
-// خيارات مدة الرحلة السريعة (لو كتب المستخدم مدة في طلبه، طلبه هو اللي يمشي)
-export const dayOptions = [1, 2, 3, 5, 7];
+// أقصى مدة للرحلة (نفس حد السيرفر MAX_DAYS في aiPlanner.js)
+export const MAX_TRIP_DAYS = 21;
+
+// اختصارات المدة (لو كتب المستخدم مدة في طلبه، طلبه هو اللي يمشي)
+export const dayPresets: { days: number; label?: TranslationKey }[] = [
+  { days: 2 },
+  { days: 3 },
+  { days: 7, label: 'oneWeek' },
+  { days: 14, label: 'twoWeeks' },
+];
 
 // أمثلة يضغط عليها المستخدم عشان يعرف وش يكتب
-export const requestExamples: TranslationKey[] = ['requestExample1', 'requestExample2', 'requestExample3'];
+export const requestExamples: { label: TranslationKey; text: TranslationKey }[] = [
+  { label: 'requestExample1Label', text: 'requestExample1' },
+  { label: 'requestExample2Label', text: 'requestExample2' },
+  { label: 'requestExample3Label', text: 'requestExample3' },
+];
+
+// أسباب جاهزة لتغيير الخطة (يختار أكثر من واحد)
+export const feedbackOptions: TranslationKey[] = ['fbRelaxed', 'fbNature', 'fbHistory', 'fbFood', 'fbDifferent'];
 
 export const paceLabels: Record<TripPace, TranslationKey> = {
   relaxed: 'paceRelaxed',

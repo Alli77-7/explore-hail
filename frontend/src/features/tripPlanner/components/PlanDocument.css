@@ -1,0 +1,318 @@
+/* =========================================================
+   مستند الخطة (PDF): يظهر وقت الطباعة فقط
+   ألوانه ثابتة (ورق فاتح) حتى لو الموقع على الوضع الليلي
+========================================================= */
+
+.plan-print {
+  display: none;
+}
+
+@media print {
+  body.printing-plan > #root {
+    display: none;
+  }
+
+  body.printing-plan {
+    overflow: visible;
+    background: #fff;
+  }
+
+  body.printing-plan .plan-print {
+    display: block;
+  }
+}
+
+.plan-print {
+  --pd-ink: #101827;
+  --pd-soft: #5f6775;
+  --pd-paper: #faf6ee;
+  --pd-line: #eadfca;
+  color: var(--pd-ink);
+  background: #fff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.pd-sheet {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pd-gap {
+  height: 11mm;
+}
+
+.pd-content {
+  padding: 0 12mm;
+}
+
+/* ===== الغلاف ===== */
+.pd-cover {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 72mm;
+  overflow: hidden;
+  border-radius: 6mm;
+  color: #fff;
+  background: var(--color-dark);
+}
+
+.pd-cover > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pd-cover-text {
+  position: relative;
+  width: 100%;
+  padding: 18mm 8mm 7mm;
+  background: linear-gradient(transparent, rgba(16, 24, 39, 0.92) 55%);
+}
+
+.pd-brand {
+  color: var(--color-gold-light);
+  font-size: 10pt;
+  font-weight: 800;
+}
+
+.pd-cover h1 {
+  margin: 1mm 0 3mm;
+  font-size: 25pt;
+  line-height: 1.35;
+}
+
+.pd-cover ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2mm;
+  list-style: none;
+}
+
+.pd-cover li {
+  padding: 1mm 3.5mm;
+  border: 0.3mm solid rgba(242, 199, 109, 0.55);
+  border-radius: var(--radius-pill);
+  background: rgba(16, 24, 39, 0.55);
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+/* ===== الملخص والسكن ===== */
+.pd-summary {
+  margin-top: 5mm;
+  padding: 4mm 5mm;
+  border-inline-start: 1.2mm solid var(--color-lavender);
+  background: #f4f0fd;
+  font-size: 10.5pt;
+  line-height: 1.8;
+}
+
+.pd-stay {
+  display: flex;
+  gap: 4mm;
+  align-items: center;
+  margin-top: 4mm;
+  padding: 3mm;
+  border: 0.3mm solid var(--pd-line);
+  border-radius: 4mm;
+  background: var(--pd-paper);
+  break-inside: avoid;
+}
+
+.pd-stay img {
+  width: 28mm;
+  height: 20mm;
+  object-fit: cover;
+  border-radius: 2.5mm;
+}
+
+.pd-stay span {
+  color: var(--color-gold-deep);
+  font-size: 8.5pt;
+  font-weight: 800;
+}
+
+.pd-stay h2 {
+  font-size: 12pt;
+}
+
+.pd-stay p {
+  color: var(--pd-soft);
+  font-size: 9pt;
+  line-height: 1.6;
+}
+
+/* ===== الأيام ===== */
+.pd-day {
+  margin-top: 6mm;
+  break-inside: avoid;
+}
+
+.pd-day > header {
+  display: flex;
+  gap: 3.5mm;
+  align-items: center;
+  padding: 2.5mm 4mm;
+  border-radius: 3.5mm;
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-dark), #3c2a1e);
+  break-after: avoid;
+}
+
+.pd-day > header b {
+  display: grid;
+  place-items: center;
+  width: 10mm;
+  height: 10mm;
+  border-radius: 50%;
+  color: var(--color-on-gold);
+  background: var(--gradient-gold);
+  font-size: 13pt;
+}
+
+.pd-day > header span {
+  color: var(--color-gold-light);
+  font-size: 8.5pt;
+  font-weight: 700;
+}
+
+.pd-day > header h2 {
+  font-size: 12.5pt;
+  line-height: 1.4;
+}
+
+.pd-day ol {
+  list-style: none;
+}
+
+.pd-stop {
+  --dot: var(--color-gold);
+  display: flex;
+  gap: 4mm;
+  align-items: center;
+  padding: 2.6mm 0;
+  border-bottom: 0.3mm solid var(--pd-line);
+  break-inside: avoid;
+}
+
+.pd-morning { --dot: var(--color-gold-light); }
+.pd-noon { --dot: var(--color-gold); }
+.pd-sunset { --dot: var(--color-gold-deep); }
+.pd-night { --dot: var(--color-lavender); }
+
+.pd-when {
+  display: grid;
+  flex-shrink: 0;
+  width: 17mm;
+  padding-inline-end: 2.5mm;
+  border-inline-end: 1.2mm solid var(--dot);
+  text-align: center;
+}
+
+.pd-when time {
+  font-size: 11pt;
+  font-weight: 800;
+  direction: ltr;
+}
+
+.pd-when span {
+  color: var(--pd-soft);
+  font-size: 8pt;
+}
+
+.pd-image {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 33mm;
+  height: 23mm;
+  object-fit: cover;
+  border-radius: 3mm;
+}
+
+.pd-image-empty {
+  color: var(--color-gold-deep);
+  background: var(--pd-paper);
+}
+
+.pd-image-empty svg {
+  width: 9mm;
+  height: 9mm;
+}
+
+.pd-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pd-text > span {
+  color: var(--color-gold-deep);
+  font-size: 8pt;
+  font-weight: 800;
+}
+
+.pd-text h3 {
+  font-size: 11.5pt;
+  line-height: 1.5;
+}
+
+.pd-text p {
+  color: var(--pd-soft);
+  font-size: 8.8pt;
+  line-height: 1.65;
+}
+
+.pd-map {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: center;
+  gap: 0.8mm;
+  color: var(--pd-soft);
+  font-size: 7.5pt;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pd-map img {
+  width: 15mm;
+  height: 15mm;
+}
+
+/* ===== الختام ===== */
+.pd-footer {
+  display: flex;
+  gap: 6mm;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 7mm;
+  padding: 4mm 6mm;
+  border-radius: 4mm;
+  color: #fff;
+  background: #0d1523;
+  break-inside: avoid;
+}
+
+.pd-footer div:first-child {
+  display: grid;
+  font-size: 11pt;
+}
+
+.pd-footer span {
+  color: #aeb8c7;
+  font-size: 8pt;
+}
+
+.pd-logos {
+  display: flex;
+  gap: 6mm;
+  align-items: center;
+}
+
+.pd-logos img {
+  width: auto;
+  height: 11mm;
+}

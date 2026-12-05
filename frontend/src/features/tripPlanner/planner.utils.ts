@@ -67,10 +67,17 @@ export function resolvePlace(
   return null;
 }
 
+// نقدّم بداية القائمة، عشان "غيّر الخطة" يطلع ترتيب أماكن مختلف
+function rotate<T>(items: T[], steps: number): T[] {
+  if (items.length === 0) return items;
+  const start = steps % items.length;
+  return [...items.slice(start), ...items.slice(0, start)];
+}
+
 export async function buildItinerary({
   interests,
   days,
-}: TripPreferences): Promise<PlanDay[]> {
+}: TripPreferences, variant = 0): Promise<PlanDay[]> {
   const [attractions, services] = await Promise.all([getAttractions(), getServices()]);
   if (attractions.length === 0) return [];
 
@@ -86,13 +93,15 @@ export async function buildItinerary({
     places = attractions;
   }
 
-  const restaurants = services.filter(
-    service => service.type === 'restaurant'
-  );
+  places = rotate(places, variant * 3);
 
-  const cafes = services.filter(
+  const restaurants = rotate(services.filter(
+    service => service.type === 'restaurant'
+  ), variant);
+
+  const cafes = rotate(services.filter(
     service => service.type === 'cafe'
-  );
+  ), variant);
 
   const lovesFood = interests.includes('food');
 
@@ -132,7 +141,7 @@ export async function buildItinerary({
         );
 
         return place
-          ? [{ ...place, time: times[i] }]
+          ? [{ ...place, placeId: id, time: times[i] }]
           : [];
       }),
     });

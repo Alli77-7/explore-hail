@@ -1,7 +1,6 @@
 // الجهات المقترحة (فندق + مطعم + محمية) من بيانات الحجز
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import Badge from '../../../components/ui/Badge/Badge';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { useScrollReveal } from '../../../hooks/useScrollReveal';
 import { recommendedPartnerIds } from '../planner.data';
@@ -19,20 +18,21 @@ export default function RecommendedPartners() {
   const recommendedPartners = services.filter(service => recommendedPartnerIds.includes(service.id));
 
   return (
-    <aside ref={ref} className="partner-card panel reveal">
-      <Badge>{t('recommended')}</Badge>
+    <aside ref={ref} className="partner-card reveal">
       <h2>{t('tripPartners')}</h2>
       <p className="text-soft">{t('tripPartnersText')}</p>
 
-      {recommendedPartners.map(partner => (
-        <Link key={partner.id} to={`/booking?service=${encodeURIComponent(partner.id)}`} className="partner-item">
-          <img src={partner.image} alt={pick(partner.name, partner.nameAr)} loading="lazy" />
-          <div>
-            <h4>{pick(partner.name, partner.nameAr)}</h4>
-            <span>{pick(partner.typeLabel, partner.typeLabelAr)}</span>
-          </div>
-        </Link>
-      ))}
+      <div className="partner-list">
+        {recommendedPartners.map(partner => (
+          <Link key={partner.id} to={`/booking?service=${encodeURIComponent(partner.id)}`} className="partner-item">
+            <img src={partner.image} alt="" loading="lazy" />
+            <div>
+              <h3>{pick(partner.name, partner.nameAr)}</h3>
+              <span>{pick(partner.typeLabel, partner.typeLabelAr)}</span>
+            </div>
+          </Link>
+        ))}
+      </div>
     </aside>
   );
 }
