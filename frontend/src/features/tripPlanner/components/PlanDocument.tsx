@@ -76,8 +76,51 @@ export default function PlanDocument({ days, smartPlan, preferences, onDone }: P
     return () => document.body.classList.remove('printing-plan');
   }, []);
 
+  const renderDay = (day: PlanDay, index: number) => (
+    <section key={day.day} className={index === 0 ? 'pd-day pd-day-first' : 'pd-day'}>
+      <header>
+        <b>{day.day}</b>
+        <div>
+          <span>{t('day')} {day.day}</span>
+          {day.theme && <h2 dir="auto">{day.theme}</h2>}
+        </div>
+      </header>
+
+      <ol>
+        {day.activities.map(activity => {
+          const part = daypart(activity.time);
+          const code = activity.mapsUrl ? codes?.[activity.mapsUrl] : undefined;
+          return (
+            <li key={`${activity.time}-${activity.title}`} className={`pd-stop pd-${part.id}`}>
+              <div className="pd-when">
+                <time>{activity.time}</time>
+                <span>{t(part.label)}</span>
+              </div>
+              {activity.image ? (
+                <img src={activity.image} alt="" className="pd-image" />
+              ) : (
+                <span className="pd-image pd-image-empty"><StopIcon kind={activity.kind} /></span>
+              )}
+              <div className="pd-text">
+                <span>{t(kindLabels[activity.kind])}</span>
+                <h3>{pick(activity.title, activity.titleAr)}</h3>
+                {activity.reason && <p dir="auto">{activity.reason}</p>}
+              </div>
+              {activity.mapsUrl && code && (
+                <a className="pd-map" href={activity.mapsUrl}>
+                  <img src={code} alt="" />
+                  <span>{t('pdfScan')}</span>
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+
   return createPortal(
-    <div ref={ref} className="plan-print" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+    <div ref={ref} className={days.length === 1 ? 'plan-print pd-single' : 'plan-print'} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       {/* هوامش الصفحة صفر عشان ما يطبع المتصفح رابط وتاريخ فوق الورقة، ونعوضها بمسافات الجدول */}
       <style>{'@page { size: A4; margin: 0; }'}</style>
       <table className="pd-sheet">
@@ -108,59 +151,23 @@ export default function PlanDocument({ days, smartPlan, preferences, onDone }: P
                 </section>
               )}
 
-              {days.map(day => (
-                <section key={day.day} className="pd-day">
-                  <header>
-                    <b>{day.day}</b>
-                    <div>
-                      <span>{t('day')} {day.day}</span>
-                      {day.theme && <h2 dir="auto">{day.theme}</h2>}
-                    </div>
-                  </header>
+              {days.slice(0, -1).map(renderDay)}
 
-                  <ol>
-                    {day.activities.map(activity => {
-                      const part = daypart(activity.time);
-                      const code = activity.mapsUrl ? codes?.[activity.mapsUrl] : undefined;
-                      return (
-                        <li key={`${activity.time}-${activity.title}`} className={`pd-stop pd-${part.id}`}>
-                          <div className="pd-when">
-                            <time>{activity.time}</time>
-                            <span>{t(part.label)}</span>
-                          </div>
-                          {activity.image ? (
-                            <img src={activity.image} alt="" className="pd-image" />
-                          ) : (
-                            <span className="pd-image pd-image-empty"><StopIcon kind={activity.kind} /></span>
-                          )}
-                          <div className="pd-text">
-                            <span>{t(kindLabels[activity.kind])}</span>
-                            <h3>{pick(activity.title, activity.titleAr)}</h3>
-                            {activity.reason && <p dir="auto">{activity.reason}</p>}
-                          </div>
-                          {activity.mapsUrl && code && (
-                            <a className="pd-map" href={activity.mapsUrl}>
-                              <img src={code} alt="" />
-                              <span>{t('pdfScan')}</span>
-                            </a>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </section>
-              ))}
+              {/* آخر يوم مع الختام في قطعة وحدة، عشان ما يطلع الختام لحاله في صفحة */}
+              <div className={days.length > 1 ? 'pd-ending' : undefined}>
+                {days.slice(-1).map(day => renderDay(day, days.length - 1))}
 
-              <footer className="pd-footer">
-                <div>
-                  <b>⌖ {t('brand')}</b>
-                  <span>{t('pdfCreated')}: {new Date().toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB')}</span>
-                </div>
-                <div className="pd-logos">
-                  <img src="/images/partners/vision-2030.svg" alt="" />
-                  <img src="/images/partners/year-of-ai-2026.svg" alt="" />
-                </div>
-              </footer>
+                <footer className="pd-footer">
+                  <div>
+                    <b>⌖ {t('brand')}</b>
+                    <span>{t('pdfCreated')}: {new Date().toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB')}</span>
+                  </div>
+                  <div className="pd-logos">
+                    <img src="/images/partners/vision-2030.svg" alt="" />
+                    <img src="/images/partners/year-of-ai-2026.svg" alt="" />
+                  </div>
+                </footer>
+              </div>
             </td>
           </tr>
         </tbody>

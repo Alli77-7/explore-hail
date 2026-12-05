@@ -51,7 +51,7 @@
   position: relative;
   display: flex;
   align-items: flex-end;
-  height: 72mm;
+  height: 61mm;
   overflow: hidden;
   border-radius: 6mm;
   color: #fff;
@@ -69,7 +69,7 @@
 .pd-cover-text {
   position: relative;
   width: 100%;
-  padding: 18mm 8mm 7mm;
+  padding: 16mm 8mm 6mm;
   background: linear-gradient(transparent, rgba(16, 24, 39, 0.92) 55%);
 }
 
@@ -101,10 +101,19 @@
   font-weight: 700;
 }
 
+/* رحلة يوم واحد: غلاف أقصر عشان تطلع كلها في صفحة */
+.pd-single .pd-cover {
+  height: 52mm;
+}
+
+.pd-single .pd-cover-text {
+  padding-top: 10mm;
+}
+
 /* ===== الملخص والسكن ===== */
 .pd-summary {
-  margin-top: 5mm;
-  padding: 4mm 5mm;
+  margin-top: 4mm;
+  padding: 3mm 5mm;
   border-inline-start: 1.2mm solid var(--color-lavender);
   background: #f4f0fd;
   font-size: 10.5pt;
@@ -115,8 +124,8 @@
   display: flex;
   gap: 4mm;
   align-items: center;
-  margin-top: 4mm;
-  padding: 3mm;
+  margin-top: 3mm;
+  padding: 2.5mm;
   border: 0.3mm solid var(--pd-line);
   border-radius: 4mm;
   background: var(--pd-paper);
@@ -124,8 +133,8 @@
 }
 
 .pd-stay img {
-  width: 28mm;
-  height: 20mm;
+  width: 26mm;
+  height: 18mm;
   object-fit: cover;
   border-radius: 2.5mm;
 }
@@ -146,9 +155,24 @@
   line-height: 1.6;
 }
 
+/* نصوص الذكاء الاصطناعي أحياناً تبدأ بحرف صغير */
+.pd-stay p::first-letter,
+.pd-text p::first-letter {
+  text-transform: uppercase;
+}
+
 /* ===== الأيام ===== */
 .pd-day {
-  margin-top: 6mm;
+  margin-top: 5mm;
+  break-inside: avoid;
+}
+
+/* اليوم الأول تحت الغلاف: لو ما لحق كامل ينقسم، أحسن من صفحة أولى نصها فاضي */
+.pd-day-first {
+  break-inside: auto;
+}
+
+.pd-ending {
   break-inside: avoid;
 }
 
@@ -156,7 +180,7 @@
   display: flex;
   gap: 3.5mm;
   align-items: center;
-  padding: 2.5mm 4mm;
+  padding: 1.8mm 4mm;
   border-radius: 3.5mm;
   color: #fff;
   background: linear-gradient(135deg, var(--color-dark), #3c2a1e);
@@ -166,8 +190,8 @@
 .pd-day > header b {
   display: grid;
   place-items: center;
-  width: 10mm;
-  height: 10mm;
+  width: 9mm;
+  height: 9mm;
   border-radius: 50%;
   color: var(--color-on-gold);
   background: var(--gradient-gold);
@@ -194,7 +218,7 @@
   display: flex;
   gap: 4mm;
   align-items: center;
-  padding: 2.6mm 0;
+  padding: 1.1mm 0;
   border-bottom: 0.3mm solid var(--pd-line);
   break-inside: avoid;
 }
@@ -228,8 +252,8 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 33mm;
-  height: 23mm;
+  width: 30mm;
+  height: 19.5mm;
   object-fit: cover;
   border-radius: 3mm;
 }
@@ -250,20 +274,22 @@
 }
 
 .pd-text > span {
+  display: block;
+  line-height: 1.3;
   color: var(--color-gold-deep);
   font-size: 8pt;
   font-weight: 800;
 }
 
 .pd-text h3 {
-  font-size: 11.5pt;
-  line-height: 1.5;
+  font-size: 11pt;
+  line-height: 1.3;
 }
 
 .pd-text p {
   color: var(--pd-soft);
-  font-size: 8.8pt;
-  line-height: 1.65;
+  font-size: 8.5pt;
+  line-height: 1.4;
 }
 
 .pd-map {
@@ -278,8 +304,8 @@
 }
 
 .pd-map img {
-  width: 15mm;
-  height: 15mm;
+  width: 14mm;
+  height: 14mm;
 }
 
 /* ===== الختام ===== */
@@ -288,8 +314,8 @@
   gap: 6mm;
   align-items: center;
   justify-content: space-between;
-  margin-top: 7mm;
-  padding: 4mm 6mm;
+  margin-top: 4mm;
+  padding: 3mm 6mm;
   border-radius: 4mm;
   color: #fff;
   background: #0d1523;
