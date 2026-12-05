@@ -34,7 +34,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     isArabic,
     setLang,
     t: key => translations[lang][key],
-    pick: (en, ar) => (isArabic ? ar : en),
+    // Falls back to the other language when one is missing, so a name never shows blank.
+    pick: (en, ar) => (isArabic ? ar || en : en || ar),
   };
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

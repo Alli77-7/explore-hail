@@ -1,17 +1,19 @@
 import { useEffect, useId, useState, type DragEvent } from "react";
+import { useLanguage } from "../../hooks/useLanguage";
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-/** Returns an Arabic error message, or null when the file is an acceptable image. */
+/** Returns an error message in the page language, or null when the file is an acceptable image. */
 export function validateImage(file: File) {
-  if (!IMAGE_TYPES.includes(file.type)) return "الصيغ المدعومة: JPG أو PNG أو WEBP";
-  if (file.size > MAX_IMAGE_BYTES) return "حجم الصورة يجب ألا يتجاوز 5 ميجابايت";
+  const arabic = document.documentElement.lang === "ar";
+  if (!IMAGE_TYPES.includes(file.type)) return arabic ? "الصيغ المدعومة: JPG أو PNG أو WEBP" : "Supported formats: JPG, PNG or WEBP";
+  if (file.size > MAX_IMAGE_BYTES) return arabic ? "حجم الصورة يجب ألا يتجاوز 5 ميجابايت" : "The picture must be 5 MB or smaller";
   return null;
 }
 
-const formatSize = (bytes: number) =>
-  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} م.ب` : `${Math.max(1, Math.round(bytes / 1024))} ك.ب`;
+const formatSize = (bytes: number, arabic: boolean) =>
+  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} ${arabic ? "م.ب" : "MB"}` : `${Math.max(1, Math.round(bytes / 1024))} ${arabic ? "ك.ب" : "KB"}`;
 
 type Props = {
   value: File | null;
@@ -22,7 +24,8 @@ type Props = {
   disabled?: boolean;
 };
 
-export default function ImagePicker({ value, onChange, onError, label = "صورة المنشأة", required, disabled }: Props) {
+export default function ImagePicker({ value, onChange, onError, label, required, disabled }: Props) {
+  const { pick, isArabic } = useLanguage();
   const inputId = useId();
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
@@ -38,7 +41,7 @@ export default function ImagePicker({ value, onChange, onError, label = "صور�
     return () => URL.revokeObjectURL(url);
   }, [value]);
 
-  const pick = (file: File | undefined) => {
+  const choose = (file: File | undefined) => {
     if (!file) return;
     const problem = validateImage(file);
     if (problem) {
@@ -51,13 +54,13 @@ export default function ImagePicker({ value, onChange, onError, label = "صور�
   const onDrop = (event: DragEvent<HTMLLabelElement>) => {
     event.preventDefault();
     setDragging(false);
-    if (!disabled) pick(event.dataTransfer.files?.[0]);
+    if (!disabled) choose(event.dataTransfer.files?.[0]);
   };
 
   return (
     <div className="image-picker">
       <span className="image-picker-label">
-        {label}
+        {label ?? pick("Establishment picture", "صورة المنشأة")}
         {required && <b aria-hidden="true"> *</b>}
       </span>
       <label
@@ -72,8 +75,8 @@ export default function ImagePicker({ value, onChange, onError, label = "صور�
       >
         {preview ? (
           <>
-            <img src={preview} alt="معاينة الصورة المختارة" />
-            <span className="image-picker-overlay">تغيير الصورة</span>
+            <img src={preview} alt={pick("Preview of the chosen picture", "معاينة الصورة المختارة")} />
+            <span className="image-picker-overlay">{pick("Change picture", "تغيير الصورة")}</span>
           </>
         ) : (
           <span className="image-picker-empty">
@@ -82,8 +85,8 @@ export default function ImagePicker({ value, onChange, onError, label = "صور�
               <circle cx="9" cy="10" r="2" />
               <path d="m21 16-5-5-9 9" />
             </svg>
-            <strong>اسحب الصورة هنا أو اضغط للاختيار</strong>
-            <small>JPG أو PNG أو WEBP · حتى 5 ميجابايت</small>
+            <strong>{pick("Drag a picture here or click to choose", "اسحب الصورة هنا أو اضغط للاختيار")}</strong>
+            <small>{pick("JPG, PNG or WEBP · up to 5 MB", "JPG أو PNG أو WEBP · حتى 5 ميجابايت")}</small>
           </span>
         )}
         <input
@@ -92,7 +95,7 @@ export default function ImagePicker({ value, onChange, onError, label = "صور�
           accept={IMAGE_TYPES.join(",")}
           disabled={disabled}
           onChange={(event) => {
-            pick(event.target.files?.[0]);
+            choose(event.target.files?.[0]);
             event.target.value = "";
           }}
         />
@@ -100,9 +103,9 @@ export default function ImagePicker({ value, onChange, onError, label = "صور�
       {value && (
         <div className="image-picker-meta">
           <span title={value.name}>{value.name}</span>
-          <small>{formatSize(value.size)}</small>
+          <small>{formatSize(value.size, isArabic)}</small>
           <button type="button" className="image-picker-remove" onClick={() => onChange(null)} disabled={disabled}>
-            إزالة
+            {pick("Remove", "إزالة")}
           </button>
         </div>
       )}

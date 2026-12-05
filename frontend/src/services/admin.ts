@@ -27,7 +27,7 @@ export class AdminRequestError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-// The admin page is in Arabic; the API answers in English.
+// The API answers in English; the admin page shows Arabic when the site is in Arabic.
 const arabicErrors: Record<string, string> = {
   'Establishment already has an account': 'هذه المنشأة لها حساب دخول بالفعل.',
   'Username must be 3-40 English letters, numbers, dot, dash or underscore': 'اسم المستخدم من 3 إلى 40 حرفًا: حروف إنجليزية صغيرة أو أرقام أو . - _ فقط، بدون مسافات.',
@@ -55,12 +55,18 @@ const arabicErrors: Record<string, string> = {
   'Failed to load providers': 'تعذّر تحميل المنشآت.',
   'Failed to upload provider image': 'تعذّر رفع الصورة، حاول مرة ثانية.',
 };
-const inArabic = (message: string) => arabicErrors[message] ?? message;
+// A few server messages read better reworded for the person using the page.
+const friendlyEnglish: Record<string, string> = {
+  'GOOGLE_MAPS_API_KEY is not configured': 'The Google Maps key is not set on the server. Add GOOGLE_MAPS_API_KEY to backend/.env and restart the server.',
+  'Google Maps found no place for this establishment': 'Google Maps could not find this place. Paste its Google Maps link under "Edit", then press "Link" again.',
+};
+const pageIsArabic = () => document.documentElement.lang === 'ar';
+const inArabic = (message: string) => (pageIsArabic() ? arabicErrors[message] : friendlyEnglish[message]) ?? message;
 
 async function errorMessage(response: Response, fallback: string) {
   const raw = await response.text();
   try { return inArabic(JSON.parse(raw)?.error || fallback); }
-  catch { return raw.includes('<!DOCTYPE') ? 'تعذر الوصول إلى خادم المنصة. أعد المحاولة بعد لحظات.' : inArabic(fallback); }
+  catch { return raw.includes('<!DOCTYPE') ? (pageIsArabic() ? 'تعذر الوصول إلى خادم المنصة. أعد المحاولة بعد لحظات.' : 'Could not reach the server. Try again in a moment.') : inArabic(fallback); }
 }
 
 export async function getAdminProviders(): Promise<AdminProvider[]> {

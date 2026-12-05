@@ -29,8 +29,9 @@ export function daysPhrase(count: number, lang: Language) {
   return count <= 10 ? `${count} أيام` : `${count} يوم`;
 }
 
-// Hotel guests on the staff pages (Arabic only).
-export function guestsPhrase(count: number) {
+// Hotel guests on the staff pages.
+export function guestsPhrase(count: number, lang: Language) {
+  if (lang === 'en') return `${count} ${count === 1 ? 'guest' : 'guests'}`;
   if (count === 1) return 'نزيل واحد';
   if (count === 2) return 'نزيلين';
   return count <= 10 ? `${count} نزلاء` : `${count} نزيل`;

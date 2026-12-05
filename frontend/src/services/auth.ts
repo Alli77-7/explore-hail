@@ -1,5 +1,5 @@
 export type UserRole = 'admin' | 'provider' | 'restaurant' | 'hotel';
-export type AuthUser = { id: number; fullName: string; role: UserRole; providerId: string | null; providerName: string | null };
+export type AuthUser = { id: number; fullName: string; role: UserRole; providerId: string | null; providerName: string | null; providerNameEn?: string | null };
 // The session itself is an HttpOnly cookie set by the server, which page scripts can't read.
 // Only the signed-in user's name and role are kept here, to draw the right pages; the server
 // checks the cookie on every request and answers 401 when the session is over.
@@ -18,7 +18,12 @@ export function homePathForRole(role: UserRole | null) {
   return '/login';
 }
 export function getCurrentProviderId() { return getCurrentUser()?.providerId || null; }
-export function getCurrentProviderName() { return getCurrentUser()?.providerName || 'Explore Hail'; }
+// The establishment's name in the page language (Arabic name first in Arabic, English name otherwise).
+export function getCurrentProviderName() {
+  const user = getCurrentUser();
+  const name = document.documentElement.lang === 'ar' ? user?.providerName || user?.providerNameEn : user?.providerNameEn || user?.providerName;
+  return name || 'Explore Hail';
+}
 // Why a sign-in failed, so the page can say what to do about it.
 export class SignInError extends Error {
   constructor(public reason: 'invalid' | 'locked' | 'unavailable', public retryAfter?: number) { super(reason); }

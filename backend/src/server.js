@@ -220,7 +220,7 @@ app.post("/api/auth/login", requireDatabase, async (req, res) => {
         user.role = role;
         // The session goes only into the HttpOnly cookie; the page gets the user's name and role.
         setSessionCookie(res, issueToken(user));
-        res.json({ user: { id: user.id, fullName: user.full_name, role, providerId: user.provider_slug || null, providerName: user.name_ar || user.business_name || null } });
+        res.json({ user: { id: user.id, fullName: user.full_name, role, providerId: user.provider_slug || null, providerName: user.name_ar || user.business_name || null, providerNameEn: user.business_name || null } });
     } catch (error) { console.error("Login failed:", error.message); res.status(500).json({ error: "Login failed" }); }
 });
 

@@ -12,6 +12,7 @@ import {
   type RestaurantBooking,
 } from '../../services/restaurantQueue';
 import { peoplePhrase } from '../../utils/queueText';
+import { useLanguage } from '../../hooks/useLanguage';
 import QueueQrCard from './QueueQrCard';
 import './restaurant.css';
 
@@ -23,17 +24,21 @@ const byQueueOrder = (a: RestaurantBooking, b: RestaurantBooking) =>
 
 const emptyWalkIn = { name: '', phone: '', guests: 2, notes: '' };
 // No name given: the last digits of the phone are easier to call out than a booking number.
-const guestName = (booking: RestaurantBooking) => {
+type Pick = (en: string, ar: string) => string;
+const guestName = (booking: RestaurantBooking, pick: Pick) => {
   if (booking.full_name) return booking.full_name;
   const digits = (booking.phone || '').replace(/\D/g, '');
-  return digits.length >= 4 ? `ضيف ••${digits.slice(-4)}` : `ضيف #${booking.id}`;
+  const guest = pick('Guest', 'ضيف');
+  return digits.length >= 4 ? `${guest} ••${digits.slice(-4)}` : `${guest} #${booking.id}`;
 };
 
 const LATE_AFTER_MINUTES = 5;
-const minutesLabel = (minutes: number) => (minutes < 1 ? 'الآن' : minutes === 1 ? 'قبل دقيقة' : minutes === 2 ? 'قبل دقيقتين' : minutes <= 10 ? `قبل ${minutes} دقائق` : `قبل ${minutes} دقيقة`);
+const minutesLabel = (minutes: number, pick: Pick) => (minutes < 1 ? pick('just now', 'الآن')
+  : pick(`${minutes} min ago`, minutes === 1 ? 'قبل دقيقة' : minutes === 2 ? 'قبل دقيقتين' : minutes <= 10 ? `قبل ${minutes} دقائق` : `قبل ${minutes} دقيقة`));
 
 export default function RestaurantQueuePage() {
   const navigate = useNavigate();
+  const { lang, pick } = useLanguage();
   const [queue, setQueue] = useState<RestaurantBooking[]>([]);
   const [state, setState] = useState<QueueState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,11 +78,11 @@ export default function RestaurantQueuePage() {
       setNow(Date.now());
       setError('');
     } catch (loadError) {
-      handleError(loadError, 'تعذر تحميل الطابور من الخادم');
+      handleError(loadError, pick('Could not load the queue from the server', 'تعذر تحميل الطابور من الخادم'));
     } finally {
       setLoading(false);
     }
-  }, [handleError]);
+  }, [handleError, pick]);
 
   useEffect(() => {
     refresh();
@@ -92,7 +97,7 @@ export default function RestaurantQueuePage() {
       await updateRestaurantBookingStatus(booking.id, status);
       setError('');
     } catch (updateError) {
-      handleError(updateError, 'تعذر تحديث الحجز، حاول مرة أخرى');
+      handleError(updateError, pick('Could not update the booking. Try again.', 'تعذر تحديث الحجز، حاول مرة أخرى'));
     } finally {
       setBusyId(null);
       refresh();
@@ -101,13 +106,13 @@ export default function RestaurantQueuePage() {
 
   const toggleQueue = async () => {
     if (!state) return;
-    if (state.open && queue.length > 0 && !window.confirm('إيقاف استقبال الانتظار من الموقع؟ المنتظرين الحاليين يبقون في الطابور.')) return;
+    if (state.open && queue.length > 0 && !window.confirm(pick('Stop taking waitlist sign-ups from the site? People already waiting stay in the queue.', 'إيقاف استقبال الانتظار من الموقع؟ المنتظرين الحاليين يبقون في الطابور.'))) return;
     setToggling(true);
     try {
       setState(await setQueueOpen(!state.open));
       setError('');
     } catch (toggleError) {
-      handleError(toggleError, 'تعذر تغيير حالة الطابور');
+      handleError(toggleError, pick('Could not change the queue status', 'تعذر تغيير حالة الطابور'));
     } finally {
       setToggling(false);
     }
@@ -123,7 +128,7 @@ export default function RestaurantQueuePage() {
       setError('');
       await refresh();
     } catch (walkInError) {
-      handleError(walkInError, walkInError instanceof Error && walkInError.message !== 'Request failed' ? walkInError.message : 'تعذر إضافة المنتظر');
+      handleError(walkInError, walkInError instanceof Error && walkInError.message !== 'Request failed' ? walkInError.message : pick('Could not add the guest', 'تعذر إضافة المنتظر'));
     } finally {
       setAddingWalkIn(false);
     }
@@ -135,7 +140,7 @@ export default function RestaurantQueuePage() {
     try {
       setState(await setMinutesPerGroup(minutes));
     } catch (saveError) {
-      handleError(saveError, 'تعذر حفظ متوسط الوقت');
+      handleError(saveError, pick('Could not save the average time', 'تعذر حفظ متوسط الوقت'));
     }
   };
 
@@ -149,17 +154,17 @@ export default function RestaurantQueuePage() {
   const currentCalled = current ? calledMinutes(current) : null;
 
   return (
-    <section className="restaurant-page page-container" dir="rtl" lang="ar">
+    <section className="restaurant-page page-container" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
       <div className="restaurant-container">
         <header className="restaurant-header">
           <div>
-            <p className="restaurant-eyebrow">{getCurrentProviderName()} · لوحة المنشأة</p>
-            <h1>قائمة الانتظار</h1>
-            <p>رتّب المنتظرين، ونادِ التالي، وتحكّم متى يقدر الزوار ينضمون من الموقع.</p>
+            <p className="restaurant-eyebrow">{getCurrentProviderName()} · {pick('Dashboard', 'لوحة المنشأة')}</p>
+            <h1>{pick('Waiting list', 'قائمة الانتظار')}</h1>
+            <p>{pick('Order the waiting guests, call the next one, and choose when visitors can join from the site.', 'رتّب المنتظرين، ونادِ التالي، وتحكّم متى يقدر الزوار ينضمون من الموقع.')}</p>
           </div>
           <div className="restaurant-header-actions">
-            {providerSlug && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowQr(open => !open)} aria-expanded={showQr}>▦ رمز QR للطابور</button>}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleSignOut}>تسجيل الخروج</button>
+            {providerSlug && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowQr(open => !open)} aria-expanded={showQr}>▦ {pick('Queue QR code', 'رمز QR للطابور')}</button>}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={handleSignOut}>{pick('Sign out', 'تسجيل الخروج')}</button>
           </div>
         </header>
 
@@ -167,21 +172,21 @@ export default function RestaurantQueuePage() {
 
         <section className={`queue-control panel ${isOpen ? 'is-open' : 'is-closed'}`}>
           <div className="queue-control-text">
-            <strong>{isOpen ? 'قائمة الانتظار مفتوحة' : 'بدون انتظار'}</strong>
+            <strong>{isOpen ? pick('Waiting list is open', 'قائمة الانتظار مفتوحة') : pick('No waiting', 'بدون انتظار')}</strong>
             <span>
               {isOpen
-                ? 'الزوار يقدرون ينضمون من الموقع ويشوفون كم شخص قدامهم.'
-                : 'يظهر للزوار أن المطعم بدون انتظار ويتفضلون مباشرة. إضافة شخص منتظر تفتح القائمة تلقائيًا.'}
+                ? pick('Visitors can join from the site and see how many are ahead of them.', 'الزوار يقدرون ينضمون من الموقع ويشوفون كم شخص قدامهم.')
+                : pick('Visitors see there is no wait and can walk right in. Adding a waiting guest opens the list automatically.', 'يظهر للزوار أن المطعم بدون انتظار ويتفضلون مباشرة. إضافة شخص منتظر تفتح القائمة تلقائيًا.')}
             </span>
           </div>
-          <div className="queue-pace" aria-label="متوسط وقت المجموعة">
-            <span>متوسط وقت المجموعة</span>
+          <div className="queue-pace" aria-label={pick('Average time per group', 'متوسط وقت المجموعة')}>
+            <span>{pick('Average time per group', 'متوسط وقت المجموعة')}</span>
             <div className="walk-in-party">
               <button type="button" onClick={() => changeMinutes(minutesPerGroup - 1)} disabled={!state || minutesPerGroup <= 1}>−</button>
-              <output>{minutesPerGroup} د</output>
+              <output>{minutesPerGroup} {pick('min', 'د')}</output>
               <button type="button" onClick={() => changeMinutes(minutesPerGroup + 1)} disabled={!state || minutesPerGroup >= 90}>+</button>
             </div>
-            <small>يحسب منه وقت الانتظار اللي يشوفه الزوار</small>
+            <small>{pick('Used for the wait time visitors see', 'يحسب منه وقت الانتظار اللي يشوفه الزوار')}</small>
           </div>
           <button
             type="button"
@@ -192,69 +197,69 @@ export default function RestaurantQueuePage() {
             disabled={!state || toggling}
           >
             <span className="queue-switch-track"><span className="queue-switch-thumb" /></span>
-            {isOpen ? 'مفتوحة' : 'مغلقة'}
+            {isOpen ? pick('Open', 'مفتوحة') : pick('Closed', 'مغلقة')}
           </button>
         </section>
 
         <div className="restaurant-overview">
           <article className="restaurant-now panel">
             <div className="queue-live"><span /> Live queue</div>
-            <p>العميل التالي</p>
+            <p>{pick('Next guest', 'العميل التالي')}</p>
             {current ? (
               <>
-                <strong>{guestName(current)}</strong>
-                <span>#{current.id} · {peoplePhrase(Number(current.num_adults), 'ar')}{current.source === 'walk_in' ? ' · حضوري' : ''}</span>
+                <strong>{guestName(current, pick)}</strong>
+                <span>#{current.id} · {peoplePhrase(Number(current.num_adults), lang)}{current.source === 'walk_in' ? ` · ${pick('walk-in', 'حضوري')}` : ''}</span>
                 {current.status === 'confirmed' && (
                   <span className={`queue-called-note ${(currentCalled ?? 0) >= LATE_AFTER_MINUTES ? 'is-late' : ''}`}>
-                    تم النداء {minutesLabel(currentCalled ?? 0)}{current.has_push ? ' · وصله إشعار' : current.phone ? ' · ما فعّل التنبيه، اتصل عليه' : ''}
+                    {pick('Called', 'تم النداء')} {minutesLabel(currentCalled ?? 0, pick)}{current.has_push ? ` · ${pick('notification sent', 'وصله إشعار')}` : current.phone ? ` · ${pick('alerts are off, give them a call', 'ما فعّل التنبيه، اتصل عليه')}` : ''}
                   </span>
                 )}
                 <div className="restaurant-now-actions">
                   {current.status === 'pending' ? (
                     <>
                       <button type="button" className="btn btn-primary btn-sm" disabled={busyId !== null} onClick={() => changeStatus(current, 'next')}>
-                        {busyId === current.id ? 'جارٍ النداء...' : '📣 نداء العميل'}
+                        {busyId === current.id ? pick('Calling...', 'جارٍ النداء...') : `📣 ${pick('Call guest', 'نداء العميل')}`}
                       </button>
-                      <button type="button" className="btn btn-glass btn-sm" disabled={busyId !== null} onClick={() => changeStatus(current, 'served')}>تمت الخدمة مباشرة</button>
+                      <button type="button" className="btn btn-glass btn-sm" disabled={busyId !== null} onClick={() => changeStatus(current, 'served')}>{pick('Seated right away', 'تمت الخدمة مباشرة')}</button>
                     </>
                   ) : (
                     <>
                       <button type="button" className="btn btn-primary btn-sm" disabled={busyId !== null} onClick={() => changeStatus(current, 'served')}>
-                        {busyId === current.id ? 'جارٍ التحديث...' : '✓ حضر'}
+                        {busyId === current.id ? pick('Updating...', 'جارٍ التحديث...') : `✓ ${pick('Arrived', 'حضر')}`}
                       </button>
-                      <button type="button" className="btn btn-glass btn-sm" disabled={busyId !== null} onClick={() => changeStatus(current, 'requeue')}>تأجيل لآخر الطابور</button>
-                      {current.phone && <a className="btn btn-glass btn-sm" href={`tel:${current.phone}`}>📞 اتصال</a>}
-                      <button type="button" className="btn btn-glass btn-sm restaurant-no-show" disabled={busyId !== null} onClick={() => changeStatus(current, 'cancelled', `${guestName(current)} ما حضر؟ بيتم حذفه من الطابور.`)}>ما حضر</button>
+                      <button type="button" className="btn btn-glass btn-sm" disabled={busyId !== null} onClick={() => changeStatus(current, 'requeue')}>{pick('Move to the end', 'تأجيل لآخر الطابور')}</button>
+                      {current.phone && <a className="btn btn-glass btn-sm" href={`tel:${current.phone}`}>📞 {pick('Call', 'اتصال')}</a>}
+                      <button type="button" className="btn btn-glass btn-sm restaurant-no-show" disabled={busyId !== null} onClick={() => changeStatus(current, 'cancelled', pick(`${guestName(current, pick)} didn't show up? They will be removed from the queue.`, `${guestName(current, pick)} ما حضر؟ بيتم حذفه من الطابور.`))}>{pick('No-show', 'ما حضر')}</button>
                     </>
                   )}
                 </div>
               </>
             ) : (
-              <strong>{loading ? 'جارٍ التحميل...' : 'لا أحد في الانتظار'}</strong>
+              <strong>{loading ? pick('Loading...', 'جارٍ التحميل...') : pick('Nobody is waiting', 'لا أحد في الانتظار')}</strong>
             )}
           </article>
           <div className="restaurant-metrics">
-            <article className="restaurant-metric"><span>في الانتظار</span><strong>{queue.length}</strong></article>
-            <article className="restaurant-metric"><span>إجمالي الأشخاص</span><strong>{guests}</strong></article>
-            <article className="restaurant-metric"><span>انتظار أي شخص جديد</span><strong>{queue.length ? `~${queue.length * minutesPerGroup} د` : 'بدون'}</strong></article>
+            <article className="restaurant-metric"><span>{pick('Waiting', 'في الانتظار')}</span><strong>{queue.length}</strong></article>
+            <article className="restaurant-metric"><span>{pick('Total people', 'إجمالي الأشخاص')}</span><strong>{guests}</strong></article>
+            <article className="restaurant-metric"><span>{pick('Wait for someone new', 'انتظار أي شخص جديد')}</span><strong>{queue.length ? `~${queue.length * minutesPerGroup} ${pick('min', 'د')}` : pick('None', 'بدون')}</strong></article>
           </div>
         </div>
 
         <section className="restaurant-list panel">
           <div className="restaurant-list-heading">
             <div>
-              <p className="restaurant-eyebrow">{queue.length} في الطابور</p>
-              <h2>المنتظرون</h2>
+              <p className="restaurant-eyebrow">{queue.length} {pick('in the queue', 'في الطابور')}</p>
+              <h2>{pick('Waiting guests', 'المنتظرون')}</h2>
             </div>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowWalkIn(value => !value)} aria-expanded={showWalkIn}>
-              {showWalkIn ? 'إغلاق' : '+ إضافة شخص منتظر'}
+              {showWalkIn ? pick('Close', 'إغلاق') : `+ ${pick('Add a waiting guest', 'إضافة شخص منتظر')}`}
             </button>
           </div>
 
           {showWalkIn && (
             <form className="walk-in-form" onSubmit={submitWalkIn}>
               <label className="field">
-                <span>عدد الأشخاص</span>
+                <span>{pick('Party size', 'عدد الأشخاص')}</span>
                 <div className="walk-in-party">
                   <button type="button" onClick={() => setWalkIn(value => ({ ...value, guests: Math.max(1, value.guests - 1) }))} disabled={walkIn.guests <= 1}>−</button>
                   <output>{walkIn.guests}</output>
@@ -262,49 +267,49 @@ export default function RestaurantQueuePage() {
                 </div>
               </label>
               <label className="field">
-                <span>الاسم <small>(اختياري)</small></span>
-                <input className="input" value={walkIn.name} onChange={e => setWalkIn(value => ({ ...value, name: e.target.value }))} placeholder="للمناداة" />
+                <span>{pick('Name', 'الاسم')} <small>({pick('optional', 'اختياري')})</small></span>
+                <input className="input" value={walkIn.name} onChange={e => setWalkIn(value => ({ ...value, name: e.target.value }))} placeholder={pick('To call them by', 'للمناداة')} />
               </label>
               <label className="field">
-                <span>الجوال <small>(اختياري)</small></span>
+                <span>{pick('Phone', 'الجوال')} <small>({pick('optional', 'اختياري')})</small></span>
                 <input className="input" type="tel" dir="ltr" value={walkIn.phone} onChange={e => setWalkIn(value => ({ ...value, phone: e.target.value }))} placeholder="05X XXX XXXX" />
               </label>
               <label className="field">
-                <span>ملاحظات <small>(اختياري)</small></span>
-                <input className="input" value={walkIn.notes} onChange={e => setWalkIn(value => ({ ...value, notes: e.target.value }))} placeholder="مثال: جلسة خارجية" />
+                <span>{pick('Notes', 'ملاحظات')} <small>({pick('optional', 'اختياري')})</small></span>
+                <input className="input" value={walkIn.notes} onChange={e => setWalkIn(value => ({ ...value, notes: e.target.value }))} placeholder={pick('e.g. outdoor seating', 'مثال: جلسة خارجية')} />
               </label>
-              <button type="submit" className="btn btn-primary" disabled={addingWalkIn}>{addingWalkIn ? 'جارٍ الإضافة...' : 'إضافة للطابور'}</button>
+              <button type="submit" className="btn btn-primary" disabled={addingWalkIn}>{addingWalkIn ? pick('Adding...', 'جارٍ الإضافة...') : pick('Add to queue', 'إضافة للطابور')}</button>
             </form>
           )}
 
           {error && <p className="auth-error" role="alert">{error}</p>}
           <div className="queue-list">
-            {!loading && queue.length === 0 && !error && <p>لا أحد في الانتظار حاليًا.</p>}
+            {!loading && queue.length === 0 && !error && <p>{pick('Nobody is waiting right now.', 'لا أحد في الانتظار حاليًا.')}</p>}
             {queue.map((booking, index) => (
               <article key={booking.id} className={`queue-card ${index === 0 ? 'is-next' : ''}`}>
                 <div className="queue-position">{index + 1}</div>
                 <div className="queue-main">
                   <div className="queue-customer">
-                    <strong>{guestName(booking)}</strong>
+                    <strong>{guestName(booking, pick)}</strong>
                     <span>#{booking.id}</span>
-                    <span className={`queue-source ${booking.source === 'walk_in' ? 'is-walk-in' : ''}`}>{booking.source === 'walk_in' ? 'حضوري' : 'من الموقع'}</span>
+                    <span className={`queue-source ${booking.source === 'walk_in' ? 'is-walk-in' : ''}`}>{booking.source === 'walk_in' ? pick('Walk-in', 'حضوري') : pick('From the site', 'من الموقع')}</span>
                   </div>
                   {booking.notes && <p>{booking.notes}</p>}
                   <div className="queue-details">
-                    {booking.phone && <a className="queue-phone" href={`tel:${booking.phone}`} dir="ltr" title="اتصال">☎ {booking.phone}</a>}
-                    {booking.source !== 'walk_in' && <span className={booking.has_push ? 'queue-push-on' : 'queue-push-off'}>{booking.has_push ? '🔔 التنبيه مفعّل' : '🔕 بدون تنبيه'}</span>}
-                    <span>♟ {peoplePhrase(Number(booking.num_adults), 'ar')}</span>
+                    {booking.phone && <a className="queue-phone" href={`tel:${booking.phone}`} dir="ltr" title={pick('Call', 'اتصال')}>☎ {booking.phone}</a>}
+                    {booking.source !== 'walk_in' && <span className={booking.has_push ? 'queue-push-on' : 'queue-push-off'}>{booking.has_push ? `🔔 ${pick('Alerts on', 'التنبيه مفعّل')}` : `🔕 ${pick('No alerts', 'بدون تنبيه')}`}</span>}
+                    <span>♟ {peoplePhrase(Number(booking.num_adults), lang)}</span>
                   </div>
                 </div>
                 <div className="queue-actions">
                   <span className={`queue-status ${booking.status === 'confirmed' || index === 0 ? 'next' : 'waiting'}`}>
-                    {booking.status === 'confirmed' ? `تم النداء ${minutesLabel(calledMinutes(booking) ?? 0)}` : index === 0 ? 'التالي' : `بعد ~${index * minutesPerGroup} د`}
+                    {booking.status === 'confirmed' ? `${pick('Called', 'تم النداء')} ${minutesLabel(calledMinutes(booking) ?? 0, pick)}` : index === 0 ? pick('Next', 'التالي') : pick(`in ~${index * minutesPerGroup} min`, `بعد ~${index * minutesPerGroup} د`)}
                   </span>
                   {booking.status === 'pending'
-                    ? <button type="button" className="btn btn-ghost btn-sm" disabled={busyId !== null} onClick={() => changeStatus(booking, 'next')}>نداء</button>
-                    : <button type="button" className="btn btn-ghost btn-sm" disabled={busyId !== null} onClick={() => changeStatus(booking, 'requeue')}>تأجيل</button>}
-                  <button type="button" className="btn btn-ghost btn-sm" disabled={busyId !== null} onClick={() => changeStatus(booking, 'served')}>تمت الخدمة</button>
-                  <button type="button" className="btn btn-ghost btn-sm queue-cancel" disabled={busyId !== null} onClick={() => changeStatus(booking, 'cancelled', `إلغاء دور ${guestName(booking)}؟`)}>إلغاء</button>
+                    ? <button type="button" className="btn btn-ghost btn-sm" disabled={busyId !== null} onClick={() => changeStatus(booking, 'next')}>{pick('Call', 'نداء')}</button>
+                    : <button type="button" className="btn btn-ghost btn-sm" disabled={busyId !== null} onClick={() => changeStatus(booking, 'requeue')}>{pick('Postpone', 'تأجيل')}</button>}
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={busyId !== null} onClick={() => changeStatus(booking, 'served')}>{pick('Seated', 'تمت الخدمة')}</button>
+                  <button type="button" className="btn btn-ghost btn-sm queue-cancel" disabled={busyId !== null} onClick={() => changeStatus(booking, 'cancelled', pick(`Cancel ${guestName(booking, pick)}'s place?`, `إلغاء دور ${guestName(booking, pick)}؟`))}>{pick('Cancel', 'إلغاء')}</button>
                 </div>
               </article>
             ))}
