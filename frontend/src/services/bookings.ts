@@ -9,7 +9,7 @@ export async function createBooking(request: BookingRequest): Promise<{ bookingI
 
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.error ?? 'Failed to create booking');
+    throw new Error(body?.code ?? body?.error ?? 'Failed to create booking');
   }
 
   return response.json();

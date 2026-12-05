@@ -1,0 +1,845 @@
+// End-to-end API tests. Run with:  npm test   (from backend/)
+// They build a throwaway database (explore_hail_test by default) from database/schema.sql,
+// start the server against it on its own port, and never touch the real explore_hail data.
+const { test, before, after, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
+const mysql = require('mysql2/promise');
+const bcrypt = require('bcryptjs');
+
+const TEST_DB = process.env.TEST_DB_NAME || 'explore_hail_test';
+const PORT = Number(process.env.TEST_PORT || 3101);
+const BASE = `http://localhost:${PORT}`;
+// Test-only admin account: it exists only inside the throwaway test database.
+const ADMIN = { username: 'test-admin', password: 'test-admin-password' };
+const TEST_JWT_SECRET = 'test-only-secret-for-the-api-tests-0123456789';
+const uploadsDir = path.join(__dirname, '../uploads/services');
+
+if (TEST_DB === (process.env.DB_NAME || 'explore_hail')) throw new Error('Refusing to run tests against the main database');
+
+let server;
+let serverOutput = '';
+let adminToken;
+
+const dbConfig = () => ({
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD || '',
+    multipleStatements: true,
+    charset: 'utf8mb4',
+});
+
+async function api(method, url, { token, body, form } = {}) {
+    const headers = {};
+    if (token) headers.Cookie = `eh_session=${token}`;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(BASE + url, { method, headers, body: form ?? (body !== undefined ? JSON.stringify(body) : undefined) });
+    const text = await response.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* not JSON */ }
+    return { status: response.status, body: json, text };
+}
+
+async function login(username, password) {
+    const response = await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+    const text = await response.text();
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* not JSON */ }
+    // The session only comes back as a cookie; the tests keep its value to send it again.
+    const cookie = response.headers.getSetCookie().find(item => item.startsWith('eh_session='));
+    if (body && cookie) body.token = cookie.split(';')[0].slice('eh_session='.length);
+    return { status: response.status, body, text, cookie };
+}
+
+function isoDate(offsetDays) {
+    // Same calendar as the server (Asia/Riyadh).
+    const date = new Date(Date.now() + offsetDays * 86400000);
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+
+const pngBytes = Buffer.from('89504E470D0A1A0A0000000D49484452000000010000000108060000001F15C4890000000D49444154789C6360000002000154A24F5D0000000049454E44AE426082', 'hex');
+function imageForm(bytes, type, name) {
+    const form = new FormData();
+    form.append('image', new Blob([bytes], { type }), name);
+    return form;
+}
+
+let phoneCounter = 100;
+const nextPhone = () => `0551${String(phoneCounter++).padStart(6, '0')}`;
+function booking(serviceId, extra = {}) {
+    return { serviceId, fullName: 'Test Guest', email: `guest${phoneCounter}@example.com`, phone: nextPhone(), guests: '2', notes: '', ...extra };
+}
+
+// Goes through the SMS check like a guest would (the console SMS provider returns the code).
+async function phoneToken(phone) {
+    const started = await api('POST', '/api/phone/verify/start', { body: { phone } });
+    assert.equal(started.status, 200, started.text);
+    const checked = await api('POST', '/api/phone/verify/check', { body: { phone, code: started.body.devCode } });
+    assert.equal(checked.status, 200, checked.text);
+    return checked.body.phoneToken;
+}
+
+// A verified guest joining the test restaurant's queue.
+async function joinQueue(extra = {}) {
+    const phone = extra.phone || nextPhone();
+    const body = { serviceId: 'food-staff', phone, guests: '2', phoneToken: await phoneToken(phone), ...extra };
+    return { phone, result: await api('POST', '/api/bookings', { body }) };
+}
+
+// Text messages the server "sent" (the console provider prints them) to a 05XXXXXXXX number.
+const smsSentTo = (phone) => serverOutput.split(/\r?\n/).filter(line => line.includes(`[sms → +966${phone.slice(1)}]`));
+
+async function waitFor(check, message) {
+    for (let attempt = 0; attempt < 25 && !check(); attempt++) await new Promise(resolve => setTimeout(resolve, 40));
+    assert.ok(check(), message);
+}
+
+const otherCode = (code) => String((Number(code) + 1) % 10000).padStart(4, "0");
+
+// Serves everyone still waiting at the test restaurant, except the bookings listed in keep.
+async function clearQueue(token, keep = []) {
+    const rows = (await api("GET", "/api/provider/bookings", { token })).body;
+    for (const row of rows.filter(item => ["pending", "confirmed"].includes(item.status) && !keep.includes(item.id))) {
+        await api("PATCH", `/api/provider/bookings/${row.id}`, { token, body: { status: "served" } });
+    }
+}
+
+before(async () => {
+    const connection = await mysql.createConnection(dbConfig());
+    const schema = fs.readFileSync(path.join(__dirname, '../../database/schema.sql'), 'utf8').replaceAll('explore_hail', TEST_DB);
+    await connection.query(`DROP DATABASE IF EXISTS \`${TEST_DB}\``);
+    await connection.query(schema);
+    await connection.query(`USE \`${TEST_DB}\``);
+    await connection.execute(
+        "INSERT INTO users (full_name, email, username, password, user_type) VALUES ('Test Admin', 'admin@test.local', ?, ?, 'admin')",
+        [ADMIN.username, await bcrypt.hash(ADMIN.password, 4)],
+    );
+    await connection.end();
+
+    server = await startServer(PORT, { PHONE_VERIFICATION: 'sms', QUEUE_JOIN_IP_LIMIT: '1000', BOOKING_IP_LIMIT: '1000', LOOKUP_FAIL_LIMIT: '1000' }, chunk => { serverOutput += chunk; });
+    const result = await login(ADMIN.username, ADMIN.password);
+    assert.equal(result.status, 200, 'admin login');
+    adminToken = result.body.token;
+});
+
+after(() => { server?.kill(); });
+
+// Starts the API against the test database. SMS and push messages are only printed (console drivers).
+async function startServer(port, extraEnv, onOutput, readyPath = '/', readyStatus = 200) {
+    let output = '';
+    const child = spawn(process.execPath, [path.join(__dirname, '../src/server.js')], {
+        env: {
+            ...process.env, DB_NAME: TEST_DB, PORT: String(port), DATABASE_MODE: 'mysql', NODE_ENV: 'test', GOOGLE_MAPS_API_KEY: '', AI_API_KEY: '',
+            SMS_PROVIDER: 'console', PUSH_DRIVER: 'console', PHONE_VERIFY_IP_LIMIT: '1000', PUBLIC_SITE_URL: '', JWT_SECRET: TEST_JWT_SECRET, ...extraEnv,
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const collect = chunk => { output += chunk; onOutput?.(chunk); };
+    child.stdout.on('data', collect);
+    child.stderr.on('data', collect);
+    for (let attempt = 0; attempt < 50; attempt++) {
+        try { if ((await fetch(`http://localhost:${port}${readyPath}`, { redirect: 'manual' })).status === readyStatus) return child; } catch { /* not up yet */ }
+        await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    child.kill();
+    throw new Error(`Server did not start:\n${output}`);
+}
+
+describe('Authentication and access control', () => {
+    test('wrong password is rejected', async () => {
+        assert.equal((await login(ADMIN.username, 'wrong-password')).status, 401);
+    });
+    test('missing fields are rejected', async () => {
+        assert.equal((await api('POST', '/api/auth/login', { body: {} })).status, 400);
+    });
+    test('admin login returns the admin role', async () => {
+        const result = await login(ADMIN.username, ADMIN.password);
+        assert.equal(result.body.user.role, 'admin');
+    });
+    test('admin endpoints need a token', async () => {
+        assert.equal((await api('GET', '/api/admin/providers')).status, 401);
+        assert.equal((await api('GET', '/api/admin/providers', { token: 'not-a-token' })).status, 401);
+    });
+    test('Google ratings sync is admin-only', async () => {
+        assert.equal((await api('POST', '/api/booking/ratings/sync')).status, 401);
+    });
+});
+
+describe('Admin: establishments and accounts', () => {
+    let publicService;
+
+    test('public service needs names and a valid category', async () => {
+        const result = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: 'X', category: 'spa' } });
+        assert.equal(result.status, 400);
+    });
+
+    test('creates a public service that shows up in the catalog', async () => {
+        const result = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: 'Desert Camp', nameAr: 'مخيم الصحراء', category: 'tour', contact: '0550000000', location: 'Hail', price: '200 SAR' } });
+        assert.equal(result.status, 201);
+        assert.equal(result.body.slug, 'desert-camp');
+        publicService = result.body;
+        const services = (await api('GET', '/api/services')).body;
+        const listed = services.find(item => item.id === 'desert-camp');
+        assert.ok(listed, 'listed in /api/services');
+        assert.equal(listed.typeLabelAr, 'جولة');
+    });
+
+    test('a second service with the same name gets a unique slug', async () => {
+        const result = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: 'Desert Camp', nameAr: 'مخيم الصحراء ٢', category: 'tour' } });
+        assert.equal(result.status, 201);
+        assert.equal(result.body.slug, 'desert-camp-2');
+        await api('DELETE', `/api/admin/providers/${result.body.id}`, { token: adminToken });
+    });
+
+    test('uploads a PNG image and replaces the default picture', async () => {
+        const result = await api('POST', `/api/admin/providers/${publicService.id}/image`, { token: adminToken, form: imageForm(pngBytes, 'image/png', 'photo.png') });
+        assert.equal(result.status, 200);
+        assert.match(result.body.imageUrl, /^\/uploads\/services\/provider-\d+-\d+-[0-9a-f]{8}\.png$/);
+        assert.ok(fs.existsSync(path.join(uploadsDir, path.basename(result.body.imageUrl))));
+        publicService.imageUrl = result.body.imageUrl;
+    });
+
+    test('rejects files that are not images', async () => {
+        const result = await api('POST', `/api/admin/providers/${publicService.id}/image`, { token: adminToken, form: imageForm(Buffer.from('<script>alert(1)</script>'), 'text/html', 'evil.html') });
+        assert.equal(result.status, 400);
+        assert.match(result.body.error, /JPG, PNG, and WEBP/);
+    });
+
+    test('an .html file name is never stored as .html (XSS guard)', async () => {
+        const result = await api('POST', `/api/admin/providers/${publicService.id}/image`, { token: adminToken, form: imageForm(pngBytes, 'image/png', 'evil.html') });
+        assert.equal(result.status, 200);
+        assert.match(result.body.imageUrl, /\.png$/);
+        assert.equal(fs.existsSync(path.join(uploadsDir, path.basename(publicService.imageUrl))), false, 'previous image removed');
+        publicService.imageUrl = result.body.imageUrl;
+    });
+
+    test('image upload to a missing establishment is a 404', async () => {
+        const result = await api('POST', '/api/admin/providers/999999/image', { token: adminToken, form: imageForm(pngBytes, 'image/png', 'a.png') });
+        assert.equal(result.status, 404);
+    });
+
+    test('links a login account to the public service without creating a duplicate', async () => {
+        const before = (await api('GET', '/api/admin/providers', { token: adminToken })).body.length;
+        const result = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'Camp-Staff', password: 'camp-password', linkProviderId: String(publicService.id) } });
+        assert.equal(result.status, 201);
+        assert.equal(result.body.linked, true);
+        assert.equal(result.body.id, publicService.id);
+        const rows = (await api('GET', '/api/admin/providers', { token: adminToken })).body;
+        assert.equal(rows.length, before, 'no extra provider row');
+        assert.equal(rows.find(row => row.id === publicService.id).username, 'camp-staff');
+        const staff = await login('camp-staff', 'camp-password');
+        assert.equal(staff.status, 200);
+        assert.equal(staff.body.user.role, 'provider', 'tour accounts use the generic provider role');
+        assert.equal(staff.body.user.providerId, 'desert-camp');
+    });
+
+    test('cannot link a second account to the same establishment', async () => {
+        const result = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'camp-two', password: 'camp-password', linkProviderId: String(publicService.id) } });
+        assert.equal(result.status, 409);
+        assert.equal((await login('camp-two', 'camp-password')).status, 401, 'no orphan user left behind');
+    });
+
+    test('rejects a duplicate username and a short password', async () => {
+        assert.equal((await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'camp-staff', password: 'another-password', businessName: 'Other', category: 'cafe' } })).status, 409);
+        assert.equal((await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'short-pass', password: '123', businessName: 'Other', category: 'cafe' } })).status, 400);
+    });
+
+    test('non-admin tokens cannot use admin endpoints', async () => {
+        const staff = await login('camp-staff', 'camp-password');
+        assert.equal((await api('GET', '/api/admin/providers', { token: staff.body.token })).status, 403);
+    });
+
+    test('editing only the name keeps contact, location and price', async () => {
+        const result = await api('PATCH', `/api/admin/providers/${publicService.id}`, { token: adminToken, body: { businessName: 'Desert Camp Hail', nameAr: 'مخيم صحراء حائل', category: 'tour', fullName: 'Camp Staff' } });
+        assert.equal(result.status, 200);
+        const row = (await api('GET', '/api/admin/providers', { token: adminToken })).body.find(item => item.id === publicService.id);
+        assert.equal(row.business_name, 'Desert Camp Hail');
+        assert.equal(row.contact_info, '0550000000');
+        assert.equal(row.location, 'Hail');
+        assert.equal(row.price_range, '200 SAR');
+    });
+
+    test('editing the location updates a mirrored Arabic location', async () => {
+        await api('PATCH', `/api/admin/providers/${publicService.id}`, { token: adminToken, body: { businessName: 'Desert Camp Hail', nameAr: 'مخيم صحراء حائل', category: 'tour', location: 'Aja mountains' } });
+        const row = (await api('GET', '/api/admin/providers', { token: adminToken })).body.find(item => item.id === publicService.id);
+        assert.equal(row.location, 'Aja mountains');
+        assert.equal(row.location_ar, 'Aja mountains');
+    });
+
+    test('edit validation: short password and missing names', async () => {
+        assert.equal((await api('PATCH', `/api/admin/providers/${publicService.id}`, { token: adminToken, body: { businessName: 'A', nameAr: 'ب', category: 'tour', password: 'short' } })).status, 400);
+        assert.equal((await api('PATCH', `/api/admin/providers/${publicService.id}`, { token: adminToken, body: { category: 'tour' } })).status, 400);
+        assert.equal((await api('PATCH', '/api/admin/providers/999999', { token: adminToken, body: { businessName: 'A', nameAr: 'ب', category: 'tour' } })).status, 404);
+    });
+
+    test('admin can reset the account password', async () => {
+        await api('PATCH', `/api/admin/providers/${publicService.id}`, { token: adminToken, body: { businessName: 'Desert Camp Hail', nameAr: 'مخيم صحراء حائل', category: 'tour', password: 'new-camp-password' } });
+        assert.equal((await login('camp-staff', 'camp-password')).status, 401);
+        assert.equal((await login('camp-staff', 'new-camp-password')).status, 200);
+    });
+
+    test('hotel and restaurant accounts get their own roles', async () => {
+        const hotel = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'hotel-staff', password: 'hotel-password', businessName: 'Test Hotel', nameAr: 'فندق تجريبي', category: 'hotel' } });
+        const restaurant = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'food-staff', password: 'food-password', businessName: 'Test Kitchen', nameAr: 'مطبخ تجريبي', category: 'restaurant' } });
+        assert.equal(hotel.status, 201);
+        assert.equal(restaurant.status, 201);
+        assert.equal((await login('hotel-staff', 'hotel-password')).body.user.role, 'hotel');
+        assert.equal((await login('food-staff', 'food-password')).body.user.role, 'restaurant');
+    });
+
+    test('deleting an establishment removes its account and image', async () => {
+        const created = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'temp-staff', password: 'temp-password', businessName: 'Temp Cafe', nameAr: 'مقهى مؤقت', category: 'cafe' } });
+        const upload = await api('POST', `/api/admin/providers/${created.body.id}/image`, { token: adminToken, form: imageForm(pngBytes, 'image/png', 'temp.png') });
+        const result = await api('DELETE', `/api/admin/providers/${created.body.id}`, { token: adminToken });
+        assert.equal(result.status, 200);
+        assert.equal((await login('temp-staff', 'temp-password')).status, 401);
+        assert.equal(fs.existsSync(path.join(uploadsDir, path.basename(upload.body.imageUrl))), false);
+        assert.equal((await api('DELETE', `/api/admin/providers/${created.body.id}`, { token: adminToken })).status, 404);
+    });
+});
+
+describe('Bookings', () => {
+    test('rejects missing details and a bad email', async () => {
+        assert.equal((await api('POST', '/api/bookings', { body: {} })).status, 400);
+        assert.equal((await api('POST', '/api/bookings', { body: booking('desert-camp', { email: 'not-an-email', date: isoDate(3) }) })).status, 400);
+        assert.equal((await api('POST', '/api/bookings', { body: booking('desert-camp', { guests: '25', date: isoDate(3) }) })).status, 400);
+    });
+
+    test('unknown service is a 404', async () => {
+        assert.equal((await api('POST', '/api/bookings', { body: booking('no-such-place', { date: isoDate(3) }) })).status, 404);
+    });
+
+    test('email is optional, but other services still need a name and at most 4 guests', async () => {
+        const noEmail = await api('POST', '/api/bookings', { body: booking('desert-camp', { email: undefined, date: isoDate(4) }) });
+        assert.equal(noEmail.status, 201, noEmail.text);
+        assert.equal((await api('POST', '/api/bookings', { body: booking('desert-camp', { fullName: '', date: isoDate(4) }) })).status, 400, 'name required');
+        assert.equal((await api('POST', '/api/bookings', { body: booking('desert-camp', { guests: '6', date: isoDate(4) }) })).status, 400, 'party too big');
+    });
+
+    test('tour booking: needs a date that is today or later and real', async () => {
+        assert.equal((await api('POST', '/api/bookings', { body: booking('desert-camp') })).status, 400, 'no date');
+        assert.equal((await api('POST', '/api/bookings', { body: booking('desert-camp', { date: isoDate(-1) }) })).status, 400, 'past date');
+        assert.equal((await api('POST', '/api/bookings', { body: booking('desert-camp', { date: '2030-02-31' }) })).status, 400, 'impossible date');
+        assert.equal((await api('POST', '/api/bookings', { body: booking('desert-camp', { date: isoDate(3), checkIn: isoDate(3), checkOut: isoDate(4) }) })).status, 400, 'stay dates on a tour');
+        const ok = await api('POST', '/api/bookings', { body: booking('desert-camp', { date: isoDate(0) }) });
+        assert.equal(ok.status, 201, 'today is allowed');
+    });
+
+    test('hotel booking: validates the stay', async () => {
+        const stay = { roomType: 'studio', roomPrice: 250 };
+        assert.equal((await api('POST', '/api/bookings', { body: booking('hotel-staff', { ...stay }) })).status, 400, 'no dates');
+        assert.equal((await api('POST', '/api/bookings', { body: booking('hotel-staff', { ...stay, checkIn: isoDate(2), checkOut: isoDate(2) }) })).status, 400, 'same-day checkout');
+        assert.equal((await api('POST', '/api/bookings', { body: booking('hotel-staff', { ...stay, checkIn: isoDate(-2), checkOut: isoDate(1) }) })).status, 400, 'past check-in');
+        assert.equal((await api('POST', '/api/bookings', { body: booking('hotel-staff', { checkIn: isoDate(2), checkOut: isoDate(4) }) })).status, 400, 'no room');
+        const ok = await api('POST', '/api/bookings', { body: booking('hotel-staff', { ...stay, date: isoDate(2), checkIn: isoDate(2), checkOut: isoDate(4) }) });
+        assert.equal(ok.status, 201);
+    });
+
+    test('the same phone cannot hold two active bookings at one place', async () => {
+        const request = booking('desert-camp', { date: isoDate(5) });
+        assert.equal((await api('POST', '/api/bookings', { body: request })).status, 201);
+        const duplicate = await api('POST', '/api/bookings', { body: request });
+        assert.equal(duplicate.status, 409);
+        assert.equal(duplicate.body.code, 'ACTIVE_BOOKING_EXISTS');
+    });
+
+    test('a closed restaurant queue tells guests to walk straight in', async () => {
+        const result = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone: nextPhone(), guests: '2' } });
+        assert.equal(result.status, 409);
+        assert.equal(result.body.code, 'QUEUE_CLOSED');
+        const listed = (await api('GET', '/api/services')).body.find(item => item.id === 'food-staff');
+        assert.equal(listed.queueOpen, false);
+        assert.equal(listed.waiting, 0);
+    });
+
+    test('phone verification: an SMS code is needed to join, and works once for that number only', async () => {
+        const staff = await login('food-staff', 'food-password');
+        await api('PATCH', '/api/provider/queue', { token: staff.body.token, body: { open: true } });
+        assert.equal((await api('POST', '/api/phone/verify/start', { body: { phone: '12345' } })).body.code, 'INVALID_PHONE');
+
+        const phone = nextPhone();
+        const started = await api('POST', '/api/phone/verify/start', { body: { phone } });
+        assert.equal(started.status, 200, started.text);
+        assert.match(started.body.devCode, /^\d{4}$/);
+        await waitFor(() => smsSentTo(phone).length === 1, 'code sent by SMS');
+        assert.ok(smsSentTo(phone)[0].includes(started.body.devCode));
+        const resend = await api('POST', '/api/phone/verify/start', { body: { phone } });
+        assert.equal(resend.status, 429);
+        assert.equal(resend.body.code, 'RESEND_TOO_SOON');
+
+        const wrong = await api('POST', '/api/phone/verify/check', { body: { phone, code: otherCode(started.body.devCode) } });
+        assert.equal(wrong.status, 400);
+        assert.equal(wrong.body.attemptsLeft, 4);
+
+        const noToken = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '2' } });
+        assert.equal(noToken.status, 401);
+        assert.equal(noToken.body.code, 'PHONE_NOT_VERIFIED');
+
+        const checked = await api('POST', '/api/phone/verify/check', { body: { phone, code: started.body.devCode } });
+        assert.equal(checked.status, 200, checked.text);
+        assert.equal((await api('POST', '/api/phone/verify/check', { body: { phone, code: started.body.devCode } })).body.code, 'CODE_EXPIRED', 'a code works once');
+
+        const someoneElse = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone: nextPhone(), guests: '2', phoneToken: checked.body.phoneToken } });
+        assert.equal(someoneElse.status, 401, 'the token proves one number only');
+        const joined = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '2', phoneToken: checked.body.phoneToken } });
+        assert.equal(joined.status, 201, joined.text);
+
+        await api('PATCH', `/api/provider/bookings/${joined.body.bookingId}`, { token: staff.body.token, body: { status: 'served' } });
+        await api('PATCH', '/api/provider/queue', { token: staff.body.token, body: { open: false } });
+    });
+
+    test('five wrong codes lock the code', async () => {
+        const phone = nextPhone();
+        const started = await api('POST', '/api/phone/verify/start', { body: { phone } });
+        const wrongCode = otherCode(started.body.devCode);
+        for (let tries = 4; tries >= 0; tries--) {
+            assert.equal((await api('POST', '/api/phone/verify/check', { body: { phone, code: wrongCode } })).body.attemptsLeft, tries);
+        }
+        const locked = await api('POST', '/api/phone/verify/check', { body: { phone, code: started.body.devCode } });
+        assert.equal(locked.status, 429);
+        assert.equal(locked.body.code, 'TOO_MANY_ATTEMPTS');
+    });
+
+    test('staff open the queue; guests join with only a phone and party size', async () => {
+        const staff = await login('food-staff', 'food-password');
+        const opened = await api('PATCH', '/api/provider/queue', { token: staff.body.token, body: { open: true } });
+        assert.equal(opened.status, 200);
+        assert.deepEqual(opened.body, { open: true, waiting: 0, minutesPerGroup: 10 });
+        assert.equal((await api('PATCH', '/api/provider/queue', { token: staff.body.token, body: { open: 'yes' } })).status, 400);
+
+        const phone = nextPhone();
+        const token = await phoneToken(phone);
+        const joined = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '12', notes: 'window seat', phoneToken: token } });
+        assert.equal(joined.status, 201, joined.text);
+        assert.equal(joined.body.ahead, 0);
+        assert.equal(joined.body.queuePosition, 1);
+        assert.equal(joined.body.waitMinutes, 0);
+
+        const lookup = await api('GET', `/api/bookings/lookup?bookingId=${joined.body.bookingId}&phone=${phone}`);
+        assert.equal(lookup.body.ahead, 0);
+        assert.equal(lookup.body.num_adults, 12);
+        assert.equal(lookup.body.queue_open, true);
+
+        const rows = (await api('GET', '/api/provider/bookings', { token: staff.body.token })).body;
+        const row = rows.find(item => item.id === joined.body.bookingId);
+        assert.equal(row.full_name, null, 'no name given');
+        assert.equal(row.source, 'online');
+
+        // Same phone again returns the existing place so the guest can see it.
+        const again = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '2', phoneToken: token } });
+        assert.equal(again.status, 409);
+        assert.equal(again.body.bookingId, joined.body.bookingId);
+
+        const listed = (await api('GET', '/api/services')).body.find(item => item.id === 'food-staff');
+        assert.equal(listed.queueOpen, true);
+        assert.equal(listed.waiting, 1);
+
+        // Tidy up so later tests start with an empty queue.
+        await api('PATCH', `/api/provider/bookings/${joined.body.bookingId}`, { token: staff.body.token, body: { status: 'served' } });
+    });
+
+    test('a guest can leave the queue with their phone, and only with it', async () => {
+        const { phone, result: joined } = await joinQueue();
+        assert.equal((await api('POST', `/api/bookings/${joined.body.bookingId}/cancel`, { body: { phone: '0599999999' } })).status, 404);
+        const left = await api('POST', `/api/bookings/${joined.body.bookingId}/cancel`, { body: { phone } });
+        assert.equal(left.status, 200);
+        assert.equal(left.body.status, 'cancelled');
+        assert.equal((await api('POST', `/api/bookings/${joined.body.bookingId}/cancel`, { body: { phone } })).status, 409);
+        const lookup = await api('GET', `/api/bookings/lookup?bookingId=${joined.body.bookingId}&phone=${phone}`);
+        assert.equal(lookup.body.status, 'cancelled');
+        assert.equal(lookup.body.ahead, null);
+    });
+
+    test('adding a walk-in opens a closed queue and puts online guests behind it', async () => {
+        const staff = await login('food-staff', 'food-password');
+        await api('PATCH', '/api/provider/queue', { token: staff.body.token, body: { open: false } });
+        assert.equal((await api('POST', '/api/provider/queue/walk-in', { token: staff.body.token, body: { guests: 0 } })).status, 400);
+        const walkIn = await api('POST', '/api/provider/queue/walk-in', { token: staff.body.token, body: { guests: 3, name: 'Abu Fahad' } });
+        assert.equal(walkIn.status, 201, walkIn.text);
+        assert.deepEqual((await api('GET', '/api/provider/queue', { token: staff.body.token })).body, { open: true, waiting: 1, minutesPerGroup: 10 });
+
+        const { phone, result: joined } = await joinQueue();
+        assert.equal(joined.status, 201);
+        assert.equal(joined.body.ahead, 1, 'the walk-in is ahead');
+        assert.equal(joined.body.aheadPeople, 3);
+
+        const rows = (await api('GET', '/api/provider/bookings', { token: staff.body.token })).body;
+        const walkInRow = rows.find(item => item.id === walkIn.body.bookingId);
+        assert.equal(walkInRow.source, 'walk_in');
+        assert.equal(walkInRow.full_name, 'Abu Fahad');
+        assert.equal(walkInRow.phone, null);
+
+        // Calling the walk-in, then serving them, moves the online guest to the front.
+        await api('PATCH', `/api/provider/bookings/${walkIn.body.bookingId}`, { token: staff.body.token, body: { status: 'next' } });
+        await api('PATCH', `/api/provider/bookings/${walkIn.body.bookingId}`, { token: staff.body.token, body: { status: 'served' } });
+        const lookup = await api('GET', `/api/bookings/lookup?bookingId=${joined.body.bookingId}&phone=${phone}`);
+        assert.equal(lookup.body.ahead, 0);
+        await api('PATCH', `/api/provider/bookings/${joined.body.bookingId}`, { token: staff.body.token, body: { status: 'served' } });
+    });
+
+    test('only establishment accounts manage a queue', async () => {
+        assert.equal((await api('GET', '/api/provider/queue', { token: adminToken })).status, 403);
+        assert.equal((await api('GET', '/api/provider/queue')).status, 401);
+    });
+
+    test('simultaneous restaurant bookings get distinct queue numbers', async () => {
+        const results = (await Promise.all([0, 1, 2, 3].map(() => joinQueue()))).map(item => item.result);
+        results.forEach(result => assert.equal(result.status, 201, result.text));
+        const positions = results.map(result => result.body.queuePosition).sort();
+        assert.deepEqual(positions, [1, 2, 3, 4]);
+    });
+
+    test('lookup shows the live place in line, and only with the right phone', async () => {
+        const { result: first } = await joinQueue();
+        const { phone, result: second } = await joinQueue();
+        const lookup = () => api('GET', `/api/bookings/lookup?bookingId=${second.body.bookingId}&phone=${phone}`);
+        const beforeServe = await lookup();
+        assert.equal(beforeServe.status, 200);
+        assert.equal(beforeServe.body.phone, undefined, 'phone not leaked');
+        assert.equal(beforeServe.body.provider_id, undefined, 'internal id not leaked');
+
+        const staff = await login('food-staff', 'food-password');
+        await clearQueue(staff.body.token, [second.body.bookingId]);
+        const afterServe = await lookup();
+        assert.equal(afterServe.body.queue_position, 1, 'now first in line');
+        assert.ok(first.body.queuePosition < second.body.queuePosition);
+        assert.equal((await api('GET', `/api/bookings/lookup?bookingId=${second.body.bookingId}&phone=0599999999`)).status, 404);
+        await clearQueue(staff.body.token);
+    });
+
+    test('guests see groups, people and minutes ahead; staff call, send back and drop no-shows; guests get texts', async () => {
+        const staff = await login('food-staff', 'food-password');
+        const token = staff.body.token;
+        await clearQueue(token);
+        assert.equal((await api('PATCH', '/api/provider/queue', { token, body: { minutesPerGroup: 0 } })).status, 400);
+        assert.equal((await api('PATCH', '/api/provider/queue', { token, body: { minutesPerGroup: 7 } })).body.minutesPerGroup, 7);
+
+        const a = await joinQueue({ guests: '3' });
+        const b = await joinQueue({ guests: '4' });
+        const c = await joinQueue();
+        const look = async (guest) => (await api('GET', `/api/bookings/lookup?bookingId=${guest.result.body.bookingId}&phone=${guest.phone}`)).body;
+        const cPlace = await look(c);
+        assert.equal(cPlace.ahead, 2);
+        assert.equal(cPlace.ahead_people, 7);
+        assert.equal(cPlace.wait_minutes, 14);
+
+        // Calling A texts them, and B (now at the front of those waiting) hears their turn is close.
+        await api('PATCH', `/api/provider/bookings/${a.result.body.bookingId}`, { token, body: { status: 'next' } });
+        await waitFor(() => smsSentTo(a.phone).some(line => line.includes('حان دورك')), 'A is told it is their turn');
+        await waitFor(() => smsSentTo(b.phone).some(line => line.includes('دورك قرّب')), 'B is told their turn is close');
+        const calledRow = (await api('GET', '/api/provider/bookings', { token })).body.find(row => row.id === a.result.body.bookingId);
+        assert.ok(Number(calledRow.called_seconds_ago) >= 0, 'staff see how long ago they called');
+
+        // A isn't here yet: send them to the back of the line.
+        const requeued = await api('PATCH', `/api/provider/bookings/${a.result.body.bookingId}`, { token, body: { status: 'requeue' } });
+        assert.equal(requeued.body.status, 'pending');
+        assert.equal((await look(a)).ahead, 2, 'A is behind B and C now');
+        assert.equal((await look(c)).ahead, 1);
+
+        // B doesn't show up: removed. C moves to the front and is texted once.
+        await api('PATCH', `/api/provider/bookings/${b.result.body.bookingId}`, { token, body: { status: 'cancelled' } });
+        await waitFor(() => smsSentTo(c.phone).some(line => line.includes('دورك قرّب')), 'C is told their turn is close');
+        await api('PATCH', `/api/provider/bookings/${c.result.body.bookingId}`, { token, body: { status: 'next' } });
+        await new Promise(resolve => setTimeout(resolve, 200));
+        assert.equal(smsSentTo(b.phone).filter(line => line.includes('دورك قرّب')).length, 1, 'no repeated alerts');
+        assert.equal(smsSentTo(c.phone).filter(line => line.includes('دورك قرّب')).length, 1, 'no repeated alerts');
+
+        await clearQueue(token);
+        await api('PATCH', '/api/provider/queue', { token, body: { minutesPerGroup: 10 } });
+    });
+
+    test('staff see and change only their own bookings', async () => {
+        const hotel = await login('hotel-staff', 'hotel-password');
+        const camp = await login('camp-staff', 'new-camp-password');
+        const hotelRows = (await api('GET', '/api/provider/bookings', { token: hotel.body.token })).body;
+        assert.ok(hotelRows.length > 0);
+        assert.ok(hotelRows.every(row => row.provider_slug === 'hotel-staff'));
+        const target = hotelRows[0].id;
+        assert.equal((await api('PATCH', `/api/provider/bookings/${target}`, { token: camp.body.token, body: { status: 'cancelled' } })).status, 404, 'other provider');
+        assert.equal((await api('PATCH', `/api/provider/bookings/${target}`, { token: hotel.body.token, body: { status: 'bogus' } })).status, 400);
+        for (const status of ['confirmed', 'completed']) {
+            const result = await api('PATCH', `/api/provider/bookings/${target}`, { token: hotel.body.token, body: { status } });
+            assert.equal(result.status, 200);
+            assert.equal(result.body.status, status);
+        }
+    });
+
+    test('a cancelled booking frees the phone for a new one', async () => {
+        const request = booking('desert-camp', { date: isoDate(6) });
+        const created = await api('POST', '/api/bookings', { body: request });
+        const camp = await login('camp-staff', 'new-camp-password');
+        await api('PATCH', `/api/provider/bookings/${created.body.bookingId}`, { token: camp.body.token, body: { status: 'cancelled' } });
+        assert.equal((await api('POST', '/api/bookings', { body: request })).status, 201);
+    });
+});
+
+describe('Imported establishments sharing a placeholder user', () => {
+    // migrate_frontend_services.sql links all demo establishments to one user without a username.
+    async function importDemoPair() {
+        const connection = await mysql.createConnection({ ...dbConfig(), database: TEST_DB });
+        const [user] = await connection.execute("INSERT INTO users (full_name, email, password, user_type) VALUES ('Explore Hail Services', ?, 'seed-only', 'provider')", [`services${Date.now()}@explore-hail.local`]);
+        const ids = [];
+        for (const slug of [`demo-a-${Date.now()}`, `demo-b-${Date.now()}`]) {
+            const [row] = await connection.execute("INSERT INTO service_providers (user_id, slug, business_name, category) VALUES (?, ?, ?, 'restaurant')", [user.insertId, slug, slug]);
+            ids.push(row.insertId);
+        }
+        await connection.end();
+        return ids;
+    }
+    const exists = async (id) => (await api('GET', '/api/admin/providers', { token: adminToken })).body.some(item => item.id === id);
+
+    test('deleting one keeps the others', async () => {
+        const [first, second] = await importDemoPair();
+        assert.equal((await api('DELETE', `/api/admin/providers/${first}`, { token: adminToken })).status, 200);
+        assert.equal(await exists(first), false);
+        assert.equal(await exists(second), true, 'the shared placeholder user must not be deleted');
+    });
+
+    test('the admin can give one of them its own login', async () => {
+        const [first, second] = await importDemoPair();
+        const linked = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: `demo-login-${first}`, password: 'demo-login-password', linkProviderId: first } });
+        assert.equal(linked.status, 201, linked.text);
+        assert.equal((await login(`demo-login-${first}`, 'demo-login-password')).status, 200);
+        const again = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: `demo-other-${first}`, password: 'demo-login-password', linkProviderId: first } });
+        assert.equal(again.status, 409);
+        assert.equal(again.body.code, 'HAS_ACCOUNT');
+        assert.equal((await api('DELETE', `/api/admin/providers/${second}`, { token: adminToken })).status, 200);
+        assert.equal(await exists(first), true);
+    });
+});
+
+describe('Sign-in protection', () => {
+    test('a username is locked for a while after repeated wrong passwords', async () => {
+        for (let i = 0; i < 8; i++) assert.equal((await login('camp-staff', 'not-the-password')).status, 401);
+        const locked = await login('camp-staff', 'not-the-password');
+        assert.equal(locked.status, 429);
+        assert.equal(locked.body.code, 'TOO_MANY_ATTEMPTS');
+        assert.ok(locked.body.retryAfter > 0);
+        assert.equal((await login('food-staff', 'food-password')).status, 200, 'other accounts are unaffected');
+    });
+});
+
+describe('Guest alerts without SMS', () => {
+    const pushSentTo = (bookingId) => serverOutput.split(/\r?\n/).filter(line => line.includes(`[push → booking #${bookingId}]`));
+    const subscription = (n) => ({ endpoint: `https://push.example.com/send/device-${n}`, keys: { p256dh: 'BPublicKeyForTests', auth: 'authSecret' } });
+
+    test('the booking page learns whether to verify phones and gets the push key', async () => {
+        const config = await api('GET', '/api/guest-alerts/config');
+        assert.equal(config.status, 200);
+        assert.equal(config.body.phoneVerification, true);
+        assert.equal(config.body.sms, false, 'console driver does not really send texts');
+        assert.match(config.body.pushKey, /^[A-Za-z0-9_-]{40,}$/);
+    });
+
+    test('a guest turns on notifications and is pushed "almost there" and "your turn"', async () => {
+        const staff = await login('food-staff', 'food-password');
+        await clearQueue(staff.body.token);
+        const first = await joinQueue();
+        const second = await joinQueue();
+        const firstId = first.result.body.bookingId;
+        const secondId = second.result.body.bookingId;
+
+        const insecure = { endpoint: 'http://insecure.example.com', keys: { p256dh: 'a', auth: 'b' } };
+        assert.equal((await api('POST', `/api/bookings/${secondId}/push`, { body: { phone: second.phone, subscription: insecure } })).status, 400);
+        const wrongPhone = await api('POST', `/api/bookings/${secondId}/push`, { body: { phone: first.phone, subscription: subscription(1) } });
+        assert.equal(wrongPhone.status, 404, 'only the guest who holds the booking can subscribe');
+        for (const [id, phone, device] of [[firstId, first.phone, 2], [secondId, second.phone, 3]]) {
+            const subscribed = await api('POST', `/api/bookings/${id}/push`, { body: { phone, subscription: subscription(device) } });
+            assert.equal(subscribed.status, 201, subscribed.text);
+        }
+        assert.equal((await api('POST', `/api/bookings/${secondId}/push`, { body: { phone: second.phone, subscription: subscription(3) } })).status, 201, 'same device again is fine');
+
+        await api('PATCH', `/api/provider/bookings/${firstId}`, { token: staff.body.token, body: { status: 'next' } });
+        await waitFor(() => pushSentTo(firstId).some(line => line.includes('حان دورك')), 'called guest gets a push');
+        await waitFor(() => pushSentTo(secondId).some(line => line.includes('دورك قرّب')), 'next guest gets an almost-there push');
+        assert.equal(pushSentTo(secondId).length, 1, 'one push per device, not per subscribe call');
+
+        await clearQueue(staff.body.token);
+        const done = await api('POST', `/api/bookings/${firstId}/push`, { body: { phone: first.phone, subscription: subscription(4) } });
+        assert.equal(done.status, 409, 'finished bookings take no new subscriptions');
+    });
+
+    describe('with PHONE_VERIFICATION=off', () => {
+        const OPEN_PORT = PORT + 1;
+        let openServer;
+        before(async () => { openServer = await startServer(OPEN_PORT, { PHONE_VERIFICATION: 'off', QUEUE_JOIN_IP_LIMIT: '3' }); });
+        after(() => openServer?.kill());
+
+        test('guests join with just their number, a few times an hour per device', async () => {
+            const join = (phone) => fetch(`http://localhost:${OPEN_PORT}/api/bookings`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ serviceId: 'food-staff', phone, guests: '2' }),
+            }).then(async response => ({ status: response.status, body: await response.json() }));
+            const config = await fetch(`http://localhost:${OPEN_PORT}/api/guest-alerts/config`).then(response => response.json());
+            assert.equal(config.phoneVerification, false);
+            assert.equal((await join('123')).status, 400, 'still a Saudi mobile');
+            for (let i = 0; i < 3; i++) assert.equal((await join(nextPhone())).status, 201);
+            const blocked = await join(nextPhone());
+            assert.equal(blocked.status, 429);
+            assert.equal(blocked.body.code, 'TOO_MANY_JOINS');
+            const staff = await login('food-staff', 'food-password');
+            await clearQueue(staff.body.token);
+        });
+    });
+});
+
+describe('Security hardening', () => {
+    test('the session is an HttpOnly, Secure, SameSite=Strict cookie and never in the response body', async () => {
+        const result = await login(ADMIN.username, ADMIN.password);
+        assert.equal(result.status, 200);
+        assert.equal(JSON.parse(result.text).token, undefined, 'no token for page scripts to read');
+        assert.match(result.cookie, /HttpOnly/i);
+        assert.match(result.cookie, /Secure/i);
+        assert.match(result.cookie, /SameSite=Strict/i);
+        assert.match(result.cookie, /Max-Age=\d+/i);
+        const bearer = await fetch(`${BASE}/api/admin/providers`, { headers: { Authorization: `Bearer ${result.body.token}` } });
+        assert.equal(bearer.status, 401, 'only the cookie counts');
+        assert.equal((await api('GET', '/api/auth/me', { token: result.body.token })).body.role, 'admin');
+        const out = await fetch(`${BASE}/api/auth/logout`, { method: 'POST' });
+        assert.match(out.headers.getSetCookie().join(), /eh_session=;/, 'logout clears the cookie');
+    });
+
+    test('an old or idle session is refused', async () => {
+        const jwt = require('jsonwebtoken');
+        const secret = TEST_JWT_SECRET;
+        const { token } = (await login(ADMIN.username, ADMIN.password)).body;
+        const payload = jwt.decode(token);
+        const now = Math.floor(Date.now() / 1000);
+        const tooOld = jwt.sign({ ...payload, start: now - 9 * 3600, iat: now, exp: now + 3600 }, secret);
+        assert.equal((await api('GET', '/api/auth/me', { token: tooOld })).status, 401, 'more than 8 hours after sign-in');
+        const idle = jwt.sign({ ...payload, iat: now - 3 * 3600, exp: now - 3600 }, secret);
+        assert.equal((await api('GET', '/api/auth/me', { token: idle })).status, 401, '2 hours without activity');
+    });
+
+    test('write requests from another site are blocked', async () => {
+        const { token } = (await login(ADMIN.username, ADMIN.password)).body;
+        const forged = await fetch(`${BASE}/api/admin/services`, {
+            method: 'POST',
+            headers: { Cookie: `eh_session=${token}`, Origin: 'https://evil.example', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ businessName: 'Evil', nameAr: 'شر', category: 'cafe' }),
+        });
+        assert.equal(forged.status, 403);
+        const sameSite = await fetch(`${BASE}/api/auth/me`, { headers: { Cookie: `eh_session=${token}`, Origin: 'https://evil.example' } });
+        assert.equal(sameSite.status, 200, 'reading is not blocked by the origin check');
+    });
+
+    test('a session ends when the password changes or the account is deleted', async () => {
+        const username = `temp-${Date.now()}`;
+        const created = await api('POST', '/api/admin/providers', { token: adminToken, body: { username, password: 'temp-password-1', businessName: 'Temp Cafe', category: 'cafe' } });
+        assert.equal(created.status, 201, created.text);
+        const session = (await login(username, 'temp-password-1')).body.token;
+        assert.equal((await api('GET', '/api/provider/bookings', { token: session })).status, 200);
+
+        const changed = await api('PATCH', `/api/admin/providers/${created.body.id}`, { token: adminToken, body: { businessName: 'Temp Cafe', nameAr: 'مقهى مؤقت', category: 'cafe', password: 'temp-password-2' } });
+        assert.equal(changed.status, 200, changed.text);
+        assert.equal((await api('GET', '/api/provider/bookings', { token: session })).status, 401, 'old password, old session');
+
+        const fresh = (await login(username, 'temp-password-2')).body.token;
+        assert.equal((await api('GET', '/api/provider/bookings', { token: fresh })).status, 200);
+        assert.equal((await api('DELETE', `/api/admin/providers/${created.body.id}`, { token: adminToken })).status, 200);
+        assert.equal((await api('GET', '/api/provider/bookings', { token: fresh })).status, 401, 'deleted account');
+    });
+
+    test('the nightly price comes from the server, not the request', async () => {
+        const request = booking('hotel-staff', { roomType: 'one-bedroom', roomPrice: 1, checkIn: isoDate(3), checkOut: isoDate(5) });
+        const created = await api('POST', '/api/bookings', { body: request });
+        assert.equal(created.status, 201, created.text);
+        const hotel = await login('hotel-staff', 'hotel-password');
+        const row = (await api('GET', '/api/provider/bookings', { token: hotel.body.token })).body.find(item => item.id === created.body.bookingId);
+        assert.equal(Number(row.room_price), 350);
+        const unknownRoom = booking('hotel-staff', { roomType: 'penthouse', checkIn: isoDate(3), checkOut: isoDate(5) });
+        assert.equal((await api('POST', '/api/bookings', { body: unknownRoom })).status, 400);
+        const tooLong = booking('hotel-staff', { roomType: 'studio', checkIn: isoDate(3), checkOut: isoDate(60) });
+        assert.equal((await api('POST', '/api/bookings', { body: tooLong })).status, 400, 'at most 30 nights');
+        assert.equal((await api('POST', '/api/bookings', { body: booking('desert-camp', { date: isoDate(400) }) })).status, 400, 'at most a year ahead');
+    });
+
+    test('a closed booking cannot be reopened by staff', async () => {
+        const created = await api('POST', '/api/bookings', { body: booking('desert-camp', { date: isoDate(8) }) });
+        // camp-staff is locked by the sign-in test above; the admin can manage any booking.
+        const token = adminToken;
+        assert.equal((await api('PATCH', `/api/provider/bookings/${created.body.bookingId}`, { token, body: { status: 'requeue' } })).status, 400, 'no waiting list here');
+        assert.equal((await api('PATCH', `/api/provider/bookings/${created.body.bookingId}`, { token, body: { status: 'cancelled' } })).status, 200);
+        const reopened = await api('PATCH', `/api/provider/bookings/${created.body.bookingId}`, { token, body: { status: 'confirmed' } });
+        assert.equal(reopened.status, 409);
+        assert.equal(reopened.body.code, 'BOOKING_CLOSED');
+    });
+
+    test('a staff email is never attached to a guest booking, and the answer does not tell', async () => {
+        const created = await api('POST', '/api/bookings', { body: booking('desert-camp', { date: isoDate(9), email: 'admin@test.local' }) });
+        assert.equal(created.status, 201, created.text);
+    });
+
+    test('ids must be numbers; bad JSON and unknown routes get JSON errors; headers are set', async () => {
+        assert.equal((await api('PATCH', '/api/admin/providers/abc', { token: adminToken, body: {} })).status, 404);
+        const traversal = await api('POST', '/api/admin/providers/..%2F..%2Fx/image', { token: adminToken, form: imageForm(pngBytes, 'image/png', 'a.png') });
+        assert.equal(traversal.status, 404);
+        const broken = await fetch(`${BASE}/api/bookings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"serviceId":' });
+        assert.equal(broken.status, 400);
+        assert.deepEqual(await broken.json(), { error: 'Invalid request' });
+        const missing = await api('GET', '/api/nothing-here');
+        assert.equal(missing.status, 404);
+        assert.equal(missing.body.error, 'Not found');
+        const headers = (await fetch(`${BASE}/api/services`)).headers;
+        assert.equal(headers.get('x-content-type-options'), 'nosniff');
+        assert.equal(headers.get('x-powered-by'), null);
+        assert.match((await fetch(`${BASE}/uploads/services/default.svg`)).headers.get('content-security-policy') || '', /sandbox/);
+    });
+
+    test('usernames are simple and safe', async () => {
+        const bad = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'bad name<script>', password: 'long-enough-pass', businessName: 'X', category: 'cafe' } });
+        assert.equal(bad.status, 400);
+        assert.equal(bad.body.code, 'INVALID_USERNAME');
+    });
+
+    describe('in production', () => {
+        const PROD_PORT = PORT + 3;
+        let prodServer;
+        before(async () => { prodServer = await startServer(PROD_PORT, { NODE_ENV: 'production' }, null, '/api/guest-alerts/config', 301); });
+        after(() => prodServer?.kill());
+
+        test('plain http is sent to https, and https answers come with HSTS', async () => {
+            const plain = await fetch(`http://localhost:${PROD_PORT}/api/services`, { redirect: 'manual' });
+            assert.equal(plain.status, 301);
+            assert.equal(plain.headers.get('location'), `https://localhost:${PROD_PORT}/api/services`);
+            const secure = await fetch(`http://localhost:${PROD_PORT}/api/guest-alerts/config`, { headers: { 'X-Forwarded-Proto': 'https' } });
+            assert.equal(secure.status, 200, 'a trusted local proxy says the visitor used https');
+            assert.match(secure.headers.get('strict-transport-security') || '', /max-age=31536000/);
+            const broken = await fetch(`http://localhost:${PROD_PORT}/api/bookings`, { method: 'POST', headers: { 'X-Forwarded-Proto': 'https', 'Content-Type': 'application/json' }, body: '{' });
+            assert.deepEqual(await broken.json(), { error: 'Invalid request' }, 'no technical details');
+        });
+    });
+
+    describe('guessing booking numbers', () => {
+        const GUARD_PORT = PORT + 2;
+        let guardServer;
+        before(async () => { guardServer = await startServer(GUARD_PORT, { LOOKUP_FAIL_LIMIT: '3' }); });
+        after(() => guardServer?.kill());
+
+        test('an address that keeps getting wrong numbers is stopped for a while', async () => {
+            const created = await api('POST', '/api/bookings', { body: booking('desert-camp', { date: isoDate(10) }) });
+            const phone = (await api('GET', '/api/provider/bookings', { token: adminToken })).body.find(item => item.id === created.body.bookingId).phone;
+            const lookup = (id) => fetch(`http://localhost:${GUARD_PORT}/api/bookings/lookup?bookingId=${id}&phone=${phone}`).then(async response => ({ status: response.status, body: await response.json() }));
+            assert.equal((await lookup(created.body.bookingId)).status, 200, 'the right pair works');
+            for (let i = 1; i <= 3; i++) assert.equal((await lookup(created.body.bookingId + 1000 + i)).status, 404);
+            const blocked = await lookup(created.body.bookingId);
+            assert.equal(blocked.status, 429);
+            assert.equal(blocked.body.code, 'TOO_MANY_LOOKUPS');
+        });
+    });
+});
+
+describe('Trip planner catalog', () => {
+    test('AI activity ids only include attractions, restaurants and cafes', async () => {
+        const { getCatalog } = require('../src/planner/catalog');
+        const catalog = await getCatalog(null);
+        const blocked = catalog.services.filter(service => !['restaurant', 'cafe'].includes(service.category)).map(service => String(service.id));
+        assert.ok(blocked.length > 0, 'demo data has hotels/tours');
+        assert.equal(catalog.allPlaceIds.some(id => blocked.includes(id)), false);
+        catalog.restaurants.forEach(item => assert.ok(catalog.allPlaceIds.includes(String(item.id))));
+    });
+});

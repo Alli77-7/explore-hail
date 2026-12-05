@@ -39,6 +39,11 @@
   --color-input-border: #d7dbe1;
   --color-line: rgba(168, 117, 47, 0.18);
 
+  /* Aliases used by the staff pages (login, admin, hotel) — they follow the theme */
+  --color-primary: var(--color-gold-deep);
+  --color-surface: var(--color-card);
+  --color-border: var(--color-input-border);
+
   /* Home page palette */
   --color-home-bg: #f8f4ed;
   --color-home-surface: #ffffff;

@@ -745,11 +745,16 @@
   .mobile-navigation {
     padding: 15px;
   }
+
+  /* No room on a phone bar: "Track booking" moves into the menu so the menu button stays on screen. */
+  .navbar-track-link {
+    display: none;
+  }
 }
 
 @media (max-width: 380px) {
   .navbar-logo b {
-    max-width: 90px;
+    max-width: 130px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

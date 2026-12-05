@@ -1,4 +1,5 @@
-# in terminal "python -m uvicorn src.app:app --reload"
+# Development: AI_ENV=development python -m uvicorn src.app:app --reload
+# Production:  python -m uvicorn src.app:app  (no --reload; /docs is off)
 import os
 import tempfile
 
@@ -7,9 +8,18 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from .predict import predict_image
 
 
+# The interactive /docs pages are only for development (AI_ENV=development).
+IS_DEVELOPMENT = os.environ.get("AI_ENV", "production") == "development"
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+# The saved file's extension comes from the checked type, never from the uploaded name.
+SUFFIXES = {"image/jpeg": ".jpg", "image/png": ".png", "image/bmp": ".bmp"}
+
 app = FastAPI(
     title="Explore Hail AI API",
-    version="1.0"
+    version="1.0",
+    docs_url="/docs" if IS_DEVELOPMENT else None,
+    redoc_url="/redoc" if IS_DEVELOPMENT else None,
+    openapi_url="/openapi.json" if IS_DEVELOPMENT else None,
 )
 
 
@@ -37,27 +47,27 @@ async def predict(
             detail="Invalid image type"
         )
 
-    suffix = os.path.splitext(
-        file.filename or ""
-    )[1]
+    data = await file.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image must be 5 MB or smaller")
 
     temp_path = None
 
     try:
         with tempfile.NamedTemporaryFile(
             delete=False,
-            suffix=suffix
+            suffix=SUFFIXES[file.content_type]
         ) as temp_file:
-
-            temp_file.write(
-                await file.read()
-            )
-
+            temp_file.write(data)
             temp_path = temp_file.name
 
-        result = predict_image(
-            temp_path
-        )
+        try:
+            result = predict_image(temp_path)
+        except Exception:
+            # The reason stays in the server log; the visitor gets no technical details.
+            import logging
+            logging.exception("Prediction failed")
+            raise HTTPException(status_code=422, detail="Could not read this image")
 
         return {
             "success": True,

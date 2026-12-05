@@ -1,37 +1,165 @@
-// نموذج الحجز. يعرض الخدمة المختارة ويرسل الطلب (تجريبي بدون سيرفر)
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+// نموذج الحجز. للمطاعم: نموذج قصير (جوال + عدد الأشخاص + ملاحظات) يضيفك لقائمة الانتظار،
+// وأول مرة يتأكد من رقم الجوال برمز SMS. لباقي الخدمات: الاسم والجوال والتاريخ، والبريد اختياري.
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import Badge from '../../../components/ui/Badge/Badge';
 import Button from '../../../components/ui/Button/Button';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { useScrollReveal } from '../../../hooks/useScrollReveal';
 import { classNames } from '../../../utils/helpers';
+import {
+  confirmVerificationCode, displayPhone, forgetPhoneToken, getPhoneToken, saudiMobile, sendVerificationCode, VerificationError,
+} from '../../../services/phoneVerification';
 import type { BookingRequest, Service } from '../booking.types';
+import type { TranslationKey } from '../../../utils/translations';
 
-type FormFields = Omit<BookingRequest, 'serviceId' | 'checkIn' | 'checkOut' | 'roomType' | 'roomPrice'> & { checkIn: string; checkOut: string; roomType: string; roomPrice: number };
+type FormFields = { fullName: string; email: string; phone: string; date: string; checkIn: string; checkOut: string; guests: string; notes: string; roomType: string; roomPrice: number };
 
 const emptyForm: FormFields = { fullName: '', email: '', phone: '', date: '', checkIn: '', checkOut: '', guests: '1', notes: '', roomType: 'studio', roomPrice: 250 };
 
 const roomOptions = [
-  { value: 'studio', label: 'استديو', price: 250 },
-  { value: 'one-bedroom', label: 'غرفة وصالة', price: 350 },
-  { value: 'two-bedroom', label: 'غرفتين وصالة', price: 450 },
-];
+  { value: 'studio', labelKey: 'roomStudio', price: 250 },
+  { value: 'one-bedroom', labelKey: 'roomOneBedroom', price: 350 },
+  { value: 'two-bedroom', labelKey: 'roomTwoBedroom', price: 450 },
+] as const;
+
+const MAX_PARTY = 20;
+
+// Local calendar date (YYYY-MM-DD); toISOString() would use UTC and can be off by a day.
+function localISODate(offsetDays = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function addDays(isoDate: string, days: number) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const date = new Date(year, month - 1, day + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+// 'verify' means the server wants the phone confirmed (again) before joining.
+export type SubmitResult = boolean | 'verify';
+
+const verificationMessages: Partial<Record<string, TranslationKey>> = {
+  INVALID_PHONE: 'invalidSaudiPhone',
+  TOO_MANY_CODES: 'verifyTooMany',
+  CODE_EXPIRED: 'verifyExpired',
+  TOO_MANY_ATTEMPTS: 'verifyLocked',
+};
+
+const toWesternDigits = (value: string) => value.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
 
 interface BookingFormProps {
   selectedService: Service | null;
-  onSubmit: (request: BookingRequest) => Promise<boolean>;
+  onSubmit: (request: BookingRequest) => Promise<SubmitResult>;
   onMissingService: () => void;
+  onInvalid: (message: string) => void;
 }
 
-export default function BookingForm({ selectedService, onSubmit, onMissingService }: BookingFormProps) {
+export default function BookingForm({ selectedService, onSubmit, onMissingService, onInvalid }: BookingFormProps) {
   const { t, pick } = useLanguage();
   const ref = useScrollReveal<HTMLFormElement>();
   const [form, setForm] = useState<FormFields>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Phone confirmation step (restaurants only)
+  const [step, setStep] = useState<'details' | 'code'>('details');
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [devCode, setDevCode] = useState('');
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const codeInput = useRef<HTMLInputElement>(null);
+
+  const isRestaurant = selectedService?.type === 'restaurant';
+  const isHotel = selectedService?.type === 'hotel';
+  const queueClosed = isRestaurant && selectedService?.queueOpen === false;
+  const partySize = Number(form.guests) || 1;
 
   // دالة واحدة تحدّث أي حقل حسب اسمه (name)
   const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setForm({ ...form, [event.target.name]: event.target.value });
+    setForm(current => ({ ...current, [event.target.name]: event.target.value }));
+  };
+  const setParty = (size: number) => setForm(current => ({ ...current, guests: String(Math.min(MAX_PARTY, Math.max(1, size))) }));
+
+  // Picking another place goes back to the details.
+  useEffect(() => { setStep('details'); setCodeError(''); }, [selectedService?.id]);
+
+  // Countdown until a new code may be sent.
+  useEffect(() => {
+    if (step !== 'code' || resendAt <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [step, resendAt]);
+
+  useEffect(() => { if (step === 'code') codeInput.current?.focus(); }, [step]);
+
+  const resendSeconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
+
+  const requestCode = async () => {
+    setCodeError('');
+    setCode('');
+    try {
+      const sent = await sendVerificationCode(form.phone);
+      setDevCode(sent.devCode ?? '');
+      setResendAt(Date.now() + sent.resendIn * 1000);
+      setNow(Date.now());
+      setStep('code');
+    } catch (error) {
+      const failure = error instanceof VerificationError ? error : new VerificationError('ERROR');
+      if (failure.code === 'RESEND_TOO_SOON') {
+        // A code was sent a moment ago: it is still valid, so just ask for it.
+        setResendAt(Date.now() + (failure.detail.retryAfter ?? 60) * 1000);
+        setNow(Date.now());
+        setStep('code');
+        return;
+      }
+      onInvalid(t(verificationMessages[failure.code] ?? 'verifySendFailed'));
+    }
+  };
+
+  const joinWith = async (phoneToken: string) => {
+    if (!selectedService) return;
+    const result = await onSubmit({
+      serviceId: selectedService.id,
+      fullName: form.fullName.trim(),
+      phone: form.phone.trim(),
+      phoneToken,
+      guests: String(partySize),
+      notes: form.notes,
+      date: '',
+    });
+    if (result === 'verify') {
+      forgetPhoneToken();
+      await requestCode();
+    } else if (result) {
+      setForm(emptyForm);
+      setStep('details');
+    }
+  };
+
+  const confirmCode = async (value: string) => {
+    if (isSubmitting || value.length !== 4) return;
+    setIsSubmitting(true);
+    setCodeError('');
+    try {
+      await joinWith(await confirmVerificationCode(form.phone, value));
+    } catch (error) {
+      const failure = error instanceof VerificationError ? error : new VerificationError('ERROR');
+      setCode('');
+      setCodeError(failure.code === 'WRONG_CODE'
+        ? t('verifyWrongCode').replace('{left}', String(failure.detail.attemptsLeft ?? 0))
+        : t(verificationMessages[failure.code] ?? 'verifySendFailed'));
+      codeInput.current?.focus();
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCodeChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const value = toWesternDigits(event.target.value).replace(/\D/g, '').slice(0, 4);
+    setCode(value);
+    setCodeError('');
+    if (value.length === 4) confirmCode(value);
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -41,20 +169,69 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
       onMissingService();
       return;
     }
+    if (queueClosed) {
+      onInvalid(t('queueClosedError'));
+      return;
+    }
+    if (isRestaurant) {
+      if (step === 'code') return confirmCode(code);
+      if (!saudiMobile(form.phone)) {
+        onInvalid(t('invalidSaudiPhone'));
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        // Join straight away. Only when the site checks phones (PHONE_VERIFICATION=sms) and this
+        // device has no proof yet does the server answer 'verify', which opens the code step.
+        await joinWith(getPhoneToken(form.phone) ?? '');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+    const today = localISODate();
+    const datesValid = isHotel
+      ? form.checkIn >= today && form.checkOut > form.checkIn
+      : form.date >= today;
+    if (!datesValid) {
+      onInvalid(t('invalidBookingDates'));
+      return;
+    }
     setIsSubmitting(true);
     try {
+      // Only send the fields that belong to this kind of service: leftover hotel dates
+      // from a previous selection would otherwise fail validation or be stored on a tour.
       const submitted = await onSubmit({
         serviceId: selectedService.id,
-        ...form,
-        date: selectedService.type === 'hotel' ? form.checkIn : form.date,
-        roomType: selectedService.type === 'hotel' ? form.roomType : undefined,
-        roomPrice: selectedService.type === 'hotel' ? form.roomPrice : undefined,
+        fullName: form.fullName.trim(),
+        email: form.email.trim() || undefined,
+        phone: form.phone.trim(),
+        guests: form.guests,
+        notes: form.notes,
+        date: isHotel ? form.checkIn : form.date,
+        checkIn: isHotel ? form.checkIn : undefined,
+        checkOut: isHotel ? form.checkOut : undefined,
+        roomType: isHotel ? form.roomType : undefined,
+        roomPrice: isHotel ? form.roomPrice : undefined,
       });
       if (submitted) setForm(emptyForm);
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const phoneField = (
+    <label className="field">
+      <span>{t('phone')}</span>
+      <input className="input" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" name="phone" value={form.phone} onChange={handleChange} placeholder="05X XXX XXXX" required />
+    </label>
+  );
+  const notesField = (
+    <label className="field">
+      <span>{t('notes')}</span>
+      <textarea className="input" name="notes" value={form.notes} onChange={handleChange} placeholder={t('notesPlaceholder')} />
+    </label>
+  );
 
   return (
     <form ref={ref} id="booking-form" className="booking-form panel reveal" onSubmit={handleSubmit}>
@@ -70,62 +247,126 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
         </strong>
       </div>
 
-      <label className="field">
-        <span>{t('fullName')}</span>
-        <input className="input" name="fullName" value={form.fullName} onChange={handleChange} placeholder={t('fullNamePlaceholder')} required />
-      </label>
-
-      <label className="field">
-        <span>{t('email')}</span>
-        <input className="input" type="email" name="email" value={form.email} onChange={handleChange} placeholder="name@example.com" required />
-      </label>
-
-      <label className="field">
-        <span>{t('phone')}</span>
-        <input className="input" type="tel" name="phone" value={form.phone} onChange={handleChange} placeholder="+966 5X XXX XXXX" required />
-      </label>
-
-      <div className="form-row">
-        {selectedService?.type === 'hotel' ? <>
+      {isRestaurant ? (
+        queueClosed ? (
+          <div className="booking-queue-closed" role="status">
+            <strong>{t('queueClosedTitle')}</strong>
+            <p>{t('queueClosedText')}</p>
+          </div>
+        ) : step === 'code' ? (
+          <div className="verify-step">
+            <strong className="verify-title">{t('verifyTitle')}</strong>
+            <p className="verify-sent">
+              {t('verifySentTo').replace('{phone}', '')}
+              <bdi dir="ltr">{displayPhone(saudiMobile(form.phone) ?? '')}</bdi>
+              <button type="button" className="verify-link" onClick={() => { setStep('details'); setCodeError(''); }}>{t('verifyChangeNumber')}</button>
+            </p>
+            {devCode && (
+              <p className="verify-dev">
+                {t('verifyDevCode').replace('{code}', devCode)}
+                <button type="button" className="verify-link" onClick={() => { setCode(devCode); confirmCode(devCode); }}>{t('verifyDevFill')}</button>
+              </p>
+            )}
+            <label className="field verify-code-field">
+              <input
+                ref={codeInput}
+                className={classNames('input verify-code', codeError && 'has-error')}
+                value={code}
+                onChange={handleCodeChange}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                dir="ltr"
+                maxLength={4}
+                placeholder="• • • •"
+                aria-label={t('verifyCodeLabel')}
+                aria-invalid={Boolean(codeError)}
+                disabled={isSubmitting}
+              />
+            </label>
+            {codeError && <p className="verify-error" role="alert">{codeError}</p>}
+            <div className="verify-resend">
+              {resendSeconds > 0
+                ? <span>{t('verifyResendIn').replace('{seconds}', String(resendSeconds))}</span>
+                : <button type="button" className="verify-link" onClick={requestCode} disabled={isSubmitting}>{t('verifyResend')}</button>}
+            </div>
+            <small className="verify-why">{t('verifyWhy')}</small>
+          </div>
+        ) : (
+          <>
+            <p className="booking-quick-note">{t('restaurantQuickNote')}</p>
+            {phoneField}
+            <div className="field">
+              <span>{t('partySize')}</span>
+              <div className="party-stepper" role="group" aria-label={t('partySize')}>
+                <button type="button" onClick={() => setParty(partySize - 1)} disabled={partySize <= 1} aria-label="-">−</button>
+                <output aria-live="polite">{partySize === 1 ? t('partyPerson') : t('partyPeople').replace('{count}', String(partySize))}</output>
+                <button type="button" onClick={() => setParty(partySize + 1)} disabled={partySize >= MAX_PARTY} aria-label="+">+</button>
+              </div>
+            </div>
+            <label className="field">
+              <span>{t('nameOptional')}</span>
+              <input className="input" name="fullName" autoComplete="name" value={form.fullName} onChange={handleChange} placeholder={t('fullNamePlaceholder')} />
+            </label>
+            {notesField}
+          </>
+        )
+      ) : (
+        <>
           <label className="field">
-            <span>تسجيل الدخول</span>
-            <input className="input" type="date" name="checkIn" value={form.checkIn} onChange={handleChange} required />
+            <span>{t('fullName')}</span>
+            <input className="input" name="fullName" autoComplete="name" value={form.fullName} onChange={handleChange} placeholder={t('fullNamePlaceholder')} required />
           </label>
+          {phoneField}
           <label className="field">
-            <span>تسجيل الخروج</span>
-            <input className="input" type="date" name="checkOut" value={form.checkOut} onChange={handleChange} min={form.checkIn || undefined} required />
+            <span>{t('emailOptional')}</span>
+            <input className="input" type="email" autoComplete="email" dir="ltr" name="email" value={form.email} onChange={handleChange} placeholder="name@example.com" />
           </label>
-          <label className="field">
-            <span>نوع السكن</span>
-            <select className="input" name="roomType" value={form.roomType} onChange={event => { const option = roomOptions.find(item => item.value === event.target.value) ?? roomOptions[0]; setForm(current => ({ ...current, roomType: option.value, roomPrice: option.price })); }} required>
-              {roomOptions.map(option => <option key={option.value} value={option.value}>{option.label} — {option.price} ريال / ليلة</option>)}
-            </select>
-            <strong className="room-price">السعر: {form.roomPrice} ريال / ليلة</strong>
-          </label>
-        </> : selectedService?.type === 'restaurant' ? null : <label className="field">
-          <span>{t('date')}</span>
-          <input className="input" type="date" name="date" value={form.date} onChange={handleChange} required />
-        </label>}
 
-        <label className="field">
-          <span>{t('guests')}</span>
-          <select className="input" name="guests" value={form.guests} onChange={handleChange}>
-            <option value="1">{t('guests1')}</option>
-            <option value="2">{t('guests2')}</option>
-            <option value="3">{t('guests3')}</option>
-            <option value="4+">{t('guests4')}</option>
-          </select>
-        </label>
-      </div>
+          <div className="form-row">
+            {isHotel ? <>
+              <label className="field">
+                <span>{t('checkIn')}</span>
+                <input className="input" type="date" name="checkIn" value={form.checkIn} onChange={handleChange} min={localISODate()} required />
+              </label>
+              <label className="field">
+                <span>{t('checkOut')}</span>
+                <input className="input" type="date" name="checkOut" value={form.checkOut} onChange={handleChange} min={form.checkIn ? addDays(form.checkIn, 1) : localISODate(1)} required />
+              </label>
+              <label className="field">
+                <span>{t('roomType')}</span>
+                <select className="input" name="roomType" value={form.roomType} onChange={event => { const option = roomOptions.find(item => item.value === event.target.value) ?? roomOptions[0]; setForm(current => ({ ...current, roomType: option.value, roomPrice: option.price })); }} required>
+                  {roomOptions.map(option => <option key={option.value} value={option.value}>{t(option.labelKey)} — {option.price} {t('perNight')}</option>)}
+                </select>
+                <strong className="room-price">{t('priceLabel')}: {form.roomPrice} {t('perNight')}</strong>
+              </label>
+            </> : <label className="field">
+              <span>{t('date')}</span>
+              <input className="input" type="date" name="date" value={form.date} onChange={handleChange} min={localISODate()} required />
+            </label>}
 
-      <label className="field">
-        <span>{t('notes')}</span>
-        <textarea className="input" name="notes" value={form.notes} onChange={handleChange} placeholder={t('notesPlaceholder')} />
-      </label>
+            <label className="field">
+              <span>{t('guests')}</span>
+              <select className="input" name="guests" value={Number(form.guests) > 4 ? '4+' : form.guests} onChange={handleChange}>
+                <option value="1">{t('guests1')}</option>
+                <option value="2">{t('guests2')}</option>
+                <option value="3">{t('guests3')}</option>
+                <option value="4+">{t('guests4')}</option>
+              </select>
+            </label>
+          </div>
+          {notesField}
+        </>
+      )}
 
-      <Button type="submit" fullWidth disabled={isSubmitting} aria-busy={isSubmitting}>
-        {isSubmitting ? 'جاري إرسال الطلب...' : t('sendBooking')}
-      </Button>
+      {!queueClosed && (
+        <Button type="submit" fullWidth disabled={isSubmitting} aria-busy={isSubmitting}>
+          {isRestaurant
+            ? (step === 'code'
+              ? (isSubmitting ? t('verifying') : t('verifyConfirm'))
+              : (isSubmitting ? t(getPhoneToken(form.phone) ? 'joiningQueue' : 'sendingCode') : t('joinQueue')))
+            : (isSubmitting ? t('sendingBooking') : t('sendBooking'))}
+        </Button>
+      )}
     </form>
   );
 }

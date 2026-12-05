@@ -20,20 +20,25 @@ export default function TripPlannerPage() {
   const [smartPlan, setSmartPlan] = useState<SmartPlan | null>(null);
   const [planVersion, setPlanVersion] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [smartFailed, setSmartFailed] = useState(false);
   const [fallbackPlan, setFallbackPlan] = useState<PlanDay[]>([]);
 
+  // The local plan only depends on days and interests; depending on the whole object
+  // re-fetched the catalog on every keystroke in the free-text request box.
+  const interestsKey = preferences.interests.join(',');
   useEffect(() => {
     let active = true;
-    buildItinerary(preferences)
+    buildItinerary({ request: '', days: preferences.days, interests: interestsKey ? interestsKey.split(',') as TripPreferences['interests'] : [] })
       .then(plan => { if (active) setFallbackPlan(plan); })
       .catch(error => console.error('Failed to build local itinerary:', error));
     return () => { active = false; };
-  }, [preferences]);
+  }, [preferences.days, interestsKey]);
 
   const handleGenerate = async () => {
     setLoading(true);
     try {
       setSmartPlan(await fetchSmartPlan(preferences, lang));
+      setSmartFailed(false);
       setPlanVersion(version => version + 1);
       showToast(t('planUpdated'));
       requestAnimationFrame(() =>
@@ -43,7 +48,11 @@ export default function TripPlannerPage() {
       // لو الموديل أو الباك إند ما اشتغل نكمل بالخطة الأساسية
       console.error(error);
       setSmartPlan(null);
+      setSmartFailed(true);
       showToast(t('planFallback'), 'error');
+      requestAnimationFrame(() =>
+        document.querySelector('.planner-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      );
     } finally {
       setLoading(false);
     }
@@ -61,7 +70,7 @@ export default function TripPlannerPage() {
         <TripTimeline
           key={planVersion}
           plan={smartPlan ? smartPlan.days : fallbackPlan}
-          note={smartPlan ? undefined : t('basePlanNote')}
+          note={smartPlan ? undefined : t(smartFailed ? 'planFallback' : 'basePlanNote')}
         />
         <RecommendedPartners />
       </div>

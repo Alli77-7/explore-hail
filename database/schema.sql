@@ -63,6 +63,8 @@ CREATE TABLE service_providers (
     google_maps_url VARCHAR(500),
     google_rating_count INT,
     google_rating_updated_at DATETIME,
+    queue_open TINYINT(1) NOT NULL DEFAULT 0,
+    minutes_per_group TINYINT UNSIGNED NOT NULL DEFAULT 10,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE
@@ -70,7 +72,8 @@ CREATE TABLE service_providers (
 
 CREATE TABLE bookings (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    tourist_id INT NOT NULL,
+    tourist_id INT NULL,
+    guest_name VARCHAR(100) NULL,
     provider_id INT NOT NULL,
     booking_date DATETIME NULL,
     check_in_date DATE NULL,
@@ -85,9 +88,35 @@ CREATE TABLE bookings (
     num_adults INT DEFAULT 1,
     num_children INT DEFAULT 0,
     notes TEXT,
+    source ENUM('online', 'walk_in') NOT NULL DEFAULT 'online',
+    called_at TIMESTAMP NULL DEFAULT NULL,
+    sms_soon_sent TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (tourist_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (provider_id) REFERENCES service_providers(id)
         ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- SMS codes that confirm a guest owns the phone number they join a restaurant queue with.
+CREATE TABLE phone_verifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    phone CHAR(9) NOT NULL,
+    code_hash CHAR(64) NOT NULL,
+    expires_at BIGINT NOT NULL,
+    attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at BIGINT NOT NULL,
+    INDEX idx_phone_verifications_phone (phone, created_at)
+);
+
+-- Devices that asked for a notification when a waiting guest's turn comes (Web Push).
+CREATE TABLE push_subscriptions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    booking_id INT NOT NULL,
+    endpoint VARCHAR(500) NOT NULL,
+    p256dh VARCHAR(200) NOT NULL,
+    auth VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_push_subscriptions_booking (booking_id),
+    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
 );
