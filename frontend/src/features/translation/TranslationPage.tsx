@@ -39,7 +39,7 @@ export default function TranslationPage() {
   };
 
   return (
-    <div className="container page-container">
+    <div className="container page-container translation-page">
       <PageHeader eyebrow={t('translationEyebrow')} title={t('translationTitle')} text={t('translationText')} />
 
       <TranslationSteps />

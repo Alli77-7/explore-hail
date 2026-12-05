@@ -7,12 +7,14 @@
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.4.0",
-    "mysql2": "^3.24.5"
+    "mysql2": "^3.24.5",
+    "web-push": "^4.0.0"
   },
   "private": true,
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "seed": "node scripts/seed-production.js"
+    "seed": "node scripts/seed-production.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
   }
 }

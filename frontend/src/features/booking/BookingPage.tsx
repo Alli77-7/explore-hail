@@ -8,9 +8,13 @@ import { useToast } from '../../hooks/useToast';
 import { getServices } from '../../services/services';
 import { createBooking } from '../../services/bookings';
 import { addHotelBooking } from '../../services/hotelBookings';
-import { addRestaurantBooking } from '../../services/restaurantQueue';
+import { addRestaurantBooking, BookingRequestError } from '../../services/restaurantQueue';
+import { getSavedTickets, saveTicket, type SavedTicket } from '../../services/queueTickets';
+import { saveBooking } from '../../services/savedBookings';
+import { enablePushIfAllowed, keepTicketInAddress, restoreTicketFromAddress } from '../../services/guestAlerts';
+import QueueTicket from './components/QueueTicket';
 import type { BookingRequest, Service } from './booking.types';
-import BookingForm from './components/BookingForm';
+import BookingForm, { type SubmitResult } from './components/BookingForm';
 import ServiceCard from './components/ServiceCard';
 import ServiceFilters, { type ServiceFilter } from './components/ServiceFilters';
 import './booking.css';
@@ -20,6 +24,8 @@ export default function BookingPage() {
   const { toast, showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedCategory = searchParams.get('category');
+  // The restaurant's QR code at the door links to /booking?service=<id> and opens its waiting list.
+  const requestedService = searchParams.get('service');
   const initialFilter: ServiceFilter = ['hotel', 'restaurant', 'tour', 'cafe', 'cars'].includes(requestedCategory ?? '')
     ? requestedCategory as ServiceFilter
     : 'all';
@@ -30,6 +36,29 @@ export default function BookingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [tickets, setTickets] = useState<SavedTicket[]>(getSavedTickets);
+  const [hiddenTickets, setHiddenTickets] = useState<number[]>([]);
+
+  // Opened from the iPhone Home Screen: bring the ticket over from the address.
+  useEffect(() => { restoreTicketFromAddress(); }, []);
+
+  useEffect(() => { keepTicketInAddress(tickets[0] ?? null); }, [tickets]);
+
+  useEffect(() => {
+    const sync = () => setTickets(getSavedTickets());
+    window.addEventListener('explorehail:tickets', sync);
+    window.addEventListener('storage', sync);
+    return () => { window.removeEventListener('explorehail:tickets', sync); window.removeEventListener('storage', sync); };
+  }, []);
+
+  // Keep the "waiting" counts on restaurant cards fresh while the page is open.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      getServices().then(setServices).catch(() => undefined);
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -39,7 +68,7 @@ export default function BookingPage() {
       .then(data => { if (active) setServices(data); })
       .catch(loadError => {
         console.error(loadError);
-        if (active) setError('تعذر تحميل الخدمات. حاول مرة أخرى.');
+        if (active) setError('load-failed');
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -48,6 +77,14 @@ export default function BookingPage() {
   useEffect(() => {
     setFilter(initialFilter);
   }, [requestedCategory]);
+
+  useEffect(() => {
+    if (!requestedService || selectedService) return;
+    const service = services.find(item => item.id === requestedService);
+    if (!service) return;
+    setFilter(service.type as ServiceFilter);
+    handleSelect(service);
+  }, [requestedService, services]);
 
   const handleFilterChange = (nextFilter: ServiceFilter) => {
     setFilter(nextFilter);
@@ -65,32 +102,76 @@ export default function BookingPage() {
     .sort((a, b) => b.rating - a.rating);
 
   const handleSelect = (service: Service) => {
+    // Cafes are listed for visitors to find, but take no bookings.
+    if (service.type === 'cafe') return;
     setSelectedService(service);
-    // في الجوال النموذج تحت القائمة، فننزل له تلقائياً
+    // The form only appears once a service is chosen: bring it into view (on phones it sits
+    // under the list). Two frames, so it has been drawn before scrolling to it.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.getElementById('booking-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
   };
 
-  const handleSubmit = async (request: BookingRequest): Promise<boolean> => {
+  const handleSubmit = async (request: BookingRequest): Promise<SubmitResult> => {
     const service = services.find(item => item.id === request.serviceId);
     if (!service) return false;
     try {
     if (service.type === 'hotel') {
       const booking = await addHotelBooking(request, service);
-      showToast(`تم إرسال طلب الحجز إلى ${pick(service.name, service.nameAr)}. رقم الطلب ${booking.bookingId}`);
+      saveBooking({ bookingId: booking.bookingId, phone: request.phone, name: service.name, nameAr: service.nameAr });
+      showToast(t('hotelBookingSent').replace('{name}', pick(service.name, service.nameAr)).replace('{id}', String(booking.bookingId)));
+      setSelectedService(null);
       return true;
     }
     if (service.type === 'restaurant') {
-      const booking = await addRestaurantBooking(request, service);
-      showToast(`تمت إضافة طلبك إلى قائمة انتظار ${pick(service.name, service.nameAr)}. رقمك ${booking.queuePosition ?? booking.bookingId}`);
-      return true;
+      const keepTicket = (bookingId: number, initialAhead?: number | null) => {
+        const ticket = { bookingId, phone: request.phone, name: service.name, nameAr: service.nameAr, initialAhead: initialAhead ?? undefined };
+        saveTicket(ticket);
+        enablePushIfAllowed({ ...ticket, savedAt: Date.now() });
+        setHiddenTickets(current => current.filter(id => id !== bookingId));
+        setSelectedService(null); // the ticket above now shows the place in line
+        requestAnimationFrame(() => document.getElementById('queue-tickets')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      };
+      try {
+        const booking = await addRestaurantBooking(request, service);
+        keepTicket(booking.bookingId, booking.ahead);
+        getServices().then(setServices).catch(() => undefined);
+        return true;
+      } catch (queueError) {
+        // Already in this queue from this phone: show that place instead of an error.
+        if (queueError instanceof BookingRequestError && queueError.code === 'ACTIVE_BOOKING_EXISTS' && queueError.bookingId) {
+          keepTicket(queueError.bookingId);
+          showToast(t('alreadyInQueue'));
+          return true;
+        }
+        if (queueError instanceof BookingRequestError && queueError.code === 'PHONE_NOT_VERIFIED') return 'verify';
+        if (queueError instanceof BookingRequestError && queueError.code === 'INVALID_PHONE') {
+          showToast(t('invalidSaudiPhone'), 'error');
+          return false;
+        }
+        if (queueError instanceof BookingRequestError && (queueError.code === 'TOO_MANY_JOINS' || queueError.code === 'TOO_MANY_BOOKINGS')) {
+          showToast(t(queueError.code === 'TOO_MANY_JOINS' ? 'tooManyJoins' : 'tooManyBookings'), 'error');
+          return false;
+        }
+        if (queueError instanceof BookingRequestError && queueError.code === 'QUEUE_CLOSED') {
+          showToast(t('queueClosedError'), 'error');
+          getServices().then(setServices).catch(() => undefined);
+          return false;
+        }
+        throw queueError;
+      }
     }
-      await createBooking(request);
-      showToast(t('bookingSent').replace('{name}', pick(service.name, service.nameAr)));
+      const created = await createBooking(request);
+      saveBooking({ bookingId: created.bookingId, phone: request.phone, name: service.name, nameAr: service.nameAr });
+      showToast(t('hotelBookingSent').replace('{name}', pick(service.name, service.nameAr)).replace('{id}', String(created.bookingId)));
+      setSelectedService(null);
       return true;
     } catch (error) {
       console.error(error);
-      const message = error instanceof Error && error.message === 'ACTIVE_BOOKING_EXISTS'
-        ? 'لديك حجز نشط بالفعل لدى هذا المكان.'
-        : 'تعذر إرسال الحجز، حاول مرة أخرى';
+      const code = error instanceof Error ? error.message : '';
+      const message = code === 'ACTIVE_BOOKING_EXISTS' ? t('activeBookingExists')
+        : code === 'TOO_MANY_BOOKINGS' ? t('tooManyBookings')
+        : t('bookingFailed');
       showToast(message, 'error');
       return false;
     }
@@ -100,7 +181,18 @@ export default function BookingPage() {
     <div className="container page-container">
       <PageHeader eyebrow={t('bookingEyebrow')} title={t('bookingTitle')} text={t('bookingText')} />
 
-      <div className="booking-layout">
+      {tickets.some(ticket => !hiddenTickets.includes(ticket.bookingId)) && (
+        <section id="queue-tickets" className="queue-tickets">
+          <h2>{t('yourTickets')}</h2>
+          <div className="queue-tickets-grid">
+            {tickets.filter(ticket => !hiddenTickets.includes(ticket.bookingId)).map(ticket => (
+              <QueueTicket key={ticket.bookingId} ticket={ticket} onClose={() => setHiddenTickets(current => [...current, ticket.bookingId])} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className={`booking-layout${selectedService ? ' has-form' : ''}`}>
         <section>
           <div className="booking-subheading">
             <h2>{t('providersTitle')}</h2>
@@ -110,9 +202,9 @@ export default function BookingPage() {
           <ServiceFilters active={filter} onChange={handleFilterChange} rating={ratingFilter} onRatingChange={setRatingFilter} />
 
           <div className="service-list">
-            {loading && <p className="text-soft">جاري تحميل الخدمات...</p>}
-            {!loading && error && <div className="booking-load-error"><p className="auth-error">تعذر تحميل الخدمات مؤقتًا.</p><button type="button" className="btn btn-secondary btn-sm" onClick={() => setReloadKey(value => value + 1)}>إعادة المحاولة</button></div>}
-            {!loading && !error && visibleServices.length === 0 && <p className="text-soft">لا توجد خدمات ضمن هذا التصنيف.</p>}
+            {loading && <p className="text-soft">{t('servicesLoading')}</p>}
+            {!loading && error && <div className="booking-load-error"><p className="auth-error">{t('servicesLoadFailed')}</p><button type="button" className="btn btn-secondary btn-sm" onClick={() => setReloadKey(value => value + 1)}>{t('retry')}</button></div>}
+            {!loading && !error && visibleServices.length === 0 && <p className="text-soft">{t('servicesEmpty')}</p>}
             {!loading && !error && visibleServices.map(service => (
               <ServiceCard
                 key={service.id}
@@ -124,11 +216,16 @@ export default function BookingPage() {
           </div>
         </section>
 
-        <BookingForm
-          selectedService={selectedService}
-          onSubmit={handleSubmit}
-          onMissingService={() => showToast(t('chooseServiceFirst'), 'error')}
-        />
+        {/* "Your request" shows only after a service is chosen. */}
+        {selectedService && (
+          <BookingForm
+            selectedService={selectedService}
+            onSubmit={handleSubmit}
+            onMissingService={() => showToast(t('chooseServiceFirst'), 'error')}
+            onInvalid={message => showToast(message, 'error')}
+            onClose={() => setSelectedService(null)}
+          />
+        )}
       </div>
 
       <Toast toast={toast} />

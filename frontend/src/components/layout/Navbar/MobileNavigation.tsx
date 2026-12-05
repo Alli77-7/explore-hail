@@ -35,6 +35,7 @@ const mobileGroups = [
       { to: '/translation', label: 'AI Translation', labelAr: 'ترجمة النقوش' },
       { to: '/trip-planner', label: 'Trip Planner', labelAr: 'مخطط الرحلات' },
       { to: '/booking', label: 'Booking', labelAr: 'الحجوزات' },
+      { to: '/booking-status', label: 'Track booking', labelAr: 'تتبع الحجز' },
     ],
   },
 ];

@@ -11,7 +11,7 @@ import LoginPage from '../features/auth/LoginPage';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
 import DashboardPage from '../features/dashboard/DashboardPage';
 import RestaurantQueuePage from '../features/restaurant/RestaurantQueuePage';
-import HotelDashboardPage from '../features/hotel/HotelDashboardPage';
+import HotelDashboardPage, { BookingRequestsPage } from '../features/hotel/HotelDashboardPage';
 
 export const router = createBrowserRouter([
   {
@@ -32,6 +32,11 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedRoute role="restaurant" />,
         children: [{ path: 'restaurant-queue', element: <RestaurantQueuePage /> }],
+      },
+      {
+        // Cafes, tours, reserves and trip cars: booking requests with a date, not a queue.
+        element: <ProtectedRoute role="provider" />,
+        children: [{ path: 'provider-bookings', element: <BookingRequestsPage kind="service" /> }],
       },
       {
         element: <ProtectedRoute role="hotel" />,

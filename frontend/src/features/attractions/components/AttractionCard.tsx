@@ -1,5 +1,6 @@
 // كرت معلم واحد: صورة + تصنيف + اسم + تقييم + وصف + سعر
 import Badge from '../../../components/ui/Badge/Badge';
+import PlaceImage from '../../../components/ui/PlaceImage/PlaceImage';
 import Button from '../../../components/ui/Button/Button';
 import Card from '../../../components/ui/Card/Card';
 import Rating from '../../../components/ui/Rating/Rating';
@@ -15,7 +16,7 @@ export default function AttractionCard({
   attraction,
   onViewDetails,
 }: AttractionCardProps) {
-  const { t, pick } = useLanguage();
+  const { t, pick, lang } = useLanguage();
 
   const name = pick(
     attraction.name,
@@ -32,7 +33,7 @@ export default function AttractionCard({
   return (
     <Card className="attraction-card">
       <div className="attraction-card-image">
-        <img
+        <PlaceImage
           src={imageUrl}
           alt={name}
           loading="lazy"
@@ -70,7 +71,7 @@ export default function AttractionCard({
             size="sm"
             onClick={() => onViewDetails(attraction)}
           >
-            {t('viewDetails')} →
+            {t('viewDetails')} {lang === 'ar' ? '←' : '→'}
           </Button>
 
           {attraction.google_map_url && (

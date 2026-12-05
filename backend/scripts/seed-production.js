@@ -1,14 +1,39 @@
 const bcrypt = require('bcryptjs');
+const crypto = require('node:crypto');
 const fs = require('fs');
 const path = require('path');
 const db = require('../src/config/database');
 
+// Passwords are never written here. A new account gets SEED_<USERNAME>_PASSWORD from the
+// environment (e.g. SEED_ADMIN_PASSWORD), or a random one printed once. An account that
+// already exists keeps its password: running the seed again must not reset it.
 const accounts = [
-    ['flox', 'flox1234', 'مطعم Flox', 'flox'],
-    ['roga', 'roga1234', 'مطعم Roga Roko', 'roga-roko'],
-    ['hotel', 'hotel1234', 'فندق جولدن توليب حائل', 'golden-tulip'],
-    ['millennium', 'millennium1234', 'فندق ميلينيوم حائل', 'millennium'],
+    ['flox', 'مطعم Flox', 'flox'],
+    ['roga', 'مطعم Roga Roko', 'roga-roko'],
+    ['hotel', 'فندق جولدن توليب حائل', 'golden-tulip'],
+    ['millennium', 'فندق ميلينيوم حائل', 'millennium'],
 ];
+
+function passwordFor(username) {
+    const fromEnv = process.env[`SEED_${username.toUpperCase()}_PASSWORD`];
+    if (fromEnv && fromEnv.length >= 8) return { password: fromEnv, generated: false };
+    return { password: crypto.randomBytes(12).toString('base64url'), generated: true };
+}
+
+// Creates the login if it doesn't exist; an existing one only gets its name and role updated.
+async function ensureAccount(connection, { username, fullName, userType }) {
+    const [existing] = await connection.query('SELECT id FROM users WHERE username = ? LIMIT 1', [username]);
+    if (existing[0]) {
+        await connection.query('UPDATE users SET full_name = ?, user_type = ? WHERE id = ?', [fullName, userType, existing[0].id]);
+        return;
+    }
+    const { password, generated } = passwordFor(username);
+    await connection.query(
+        `INSERT INTO users (full_name, email, username, password, user_type) VALUES (?, ?, ?, ?, ?)`,
+        [fullName, `${username}@explore-hail.local`, username, await bcrypt.hash(password, 12), userType],
+    );
+    console.log(generated ? `Created ${username} with password: ${password}  (shown once, save it now)` : `Created ${username} with the password from SEED_${username.toUpperCase()}_PASSWORD`);
+}
 
 const serviceTranslations = [
     ['golden-tulip', 'فندق جولدن توليب حائل', 'فندق', 'طريق الملك عبدالعزيز، حائل'],
@@ -29,21 +54,9 @@ const serviceTranslations = [
     // Migrate the original demo usernames to the production usernames.
     await connection.query("UPDATE users SET username='admin', email='admin@explore-hail.local' WHERE username='flox' AND user_type='admin'");
     await connection.query("UPDATE users SET username='flox', email='flox@explore-hail.local' WHERE username='restaurant' AND user_type='provider'");
-    const adminHash = await bcrypt.hash('admin1234', 12);
-    await connection.query(
-        `INSERT INTO users (full_name, email, username, password, user_type)
-         VALUES ('Explore Hail Admin', 'admin@explore-hail.local', 'admin', ?, 'admin')
-         ON DUPLICATE KEY UPDATE full_name=VALUES(full_name), password=VALUES(password), user_type='admin'`,
-        [adminHash],
-    );
-    for (const [username, password, fullName, slug] of accounts) {
-        const hash = await bcrypt.hash(password, 12);
-        await connection.query(
-            `INSERT INTO users (full_name, email, username, password, user_type)
-             VALUES (?, CONCAT(?, '@explore-hail.local'), ?, ?, 'provider')
-             ON DUPLICATE KEY UPDATE full_name=VALUES(full_name), password=VALUES(password), user_type='provider'`,
-            [fullName, username, username, hash],
-        );
+    await ensureAccount(connection, { username: 'admin', fullName: 'Explore Hail Admin', userType: 'admin' });
+    for (const [username, fullName, slug] of accounts) {
+        await ensureAccount(connection, { username, fullName, userType: 'provider' });
         await connection.query(
             `UPDATE service_providers sp JOIN users u ON u.username = ? SET sp.user_id = u.id WHERE sp.slug = ?`,
             [username, slug],
