@@ -16,6 +16,9 @@ export type AdminProvider = {
   price_range: string;
   price_range_ar: string;
   image_url: string;
+  google_place_id: string | null;
+  google_maps_url: string | null;
+  google_rating_count: number | null;
 };
 
 const headers = () => ({ 'Content-Type': 'application/json' });
@@ -28,6 +31,11 @@ export class AdminRequestError extends Error {
 const arabicErrors: Record<string, string> = {
   'Establishment already has an account': 'هذه المنشأة لها حساب دخول بالفعل.',
   'Username must be 3-40 English letters, numbers, dot, dash or underscore': 'اسم المستخدم من 3 إلى 40 حرفًا: حروف إنجليزية صغيرة أو أرقام أو . - _ فقط، بدون مسافات.',
+  'GOOGLE_MAPS_API_KEY is not configured': 'مفتاح قوقل ماب غير مضبوط في السيرفر. أضف GOOGLE_MAPS_API_KEY في ملف backend/.env ثم أعد تشغيل السيرفر.',
+  'Google Maps found no place for this establishment': 'ما لقينا المنشأة في قوقل ماب. ألصق رابطها من قوقل ماب في «تعديل» ثم اضغط «اربط» مرة ثانية.',
+  'Google Maps could not be reached': 'تعذر الوصول لقوقل ماب الحين، جرّب بعد شوي.',
+  'Failed to link Google Maps': 'تعذر الربط بقوقل ماب، حاول مرة ثانية.',
+  'Paste a Google Maps link (https://maps.app.goo.gl/... or https://www.google.com/maps/...)': 'الرابط لازم يكون من قوقل ماب، مثل https://maps.app.goo.gl/... (من زر «مشاركة» في قوقل ماب).',
   'Username already exists': 'اسم المستخدم مستخدم من قبل، اختر اسمًا آخر.',
   'Username and password (8+ characters) are required': 'اكتب اسم المستخدم وكلمة مرور من 8 أحرف على الأقل.',
   'Password must be at least 8 characters': 'كلمة المرور لازم تكون 8 أحرف على الأقل.',
@@ -102,9 +110,15 @@ export async function uploadProviderImage(providerId: number, file: File): Promi
   return body;
 }
 
+export async function linkProviderToGoogle(providerId: number): Promise<{ linked: boolean; rating: number | null; count: number | null }> {
+  const response = await fetch(`/api/admin/providers/${providerId}/google-link`, { method: 'POST', headers: headers() });
+  if (!response.ok) throw new Error(await errorMessage(response, 'Failed to link Google Maps'));
+  return response.json();
+}
+
 export async function syncAdminRatings(): Promise<{ synced: number; skipped?: boolean; reason?: string; errors?: Array<{ provider: string; error: string }> }> {
   const response = await fetch('/api/booking/ratings/sync', { method: 'POST', headers: headers() });
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error || 'Failed to sync ratings');
+  if (!response.ok) throw new Error(inArabic(body?.error || 'Failed to sync ratings'));
   return body;
 }

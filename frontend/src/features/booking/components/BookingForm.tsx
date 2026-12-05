@@ -11,6 +11,8 @@ import {
 } from '../../../services/phoneVerification';
 import type { BookingRequest, Service } from '../booking.types';
 import type { TranslationKey } from '../../../utils/translations';
+import { nightsPhrase, peoplePhrase } from '../../../utils/queueText';
+import type { Language } from '../../../types';
 
 type FormFields = { fullName: string; email: string; phone: string; date: string; checkIn: string; checkOut: string; guests: string; notes: string; roomType: string; roomPrice: number };
 
@@ -23,6 +25,21 @@ const roomOptions = [
 ] as const;
 
 const MAX_PARTY = 20;
+// Same limits as the server: up to 4 guests and 30 nights per hotel request.
+const MAX_HOTEL_GUESTS = 4;
+const MAX_NIGHTS = 30;
+
+// "الخميس 12 ديسمبر" / "Thursday 12 December" for a YYYY-MM-DD date.
+function dayLabel(isoDate: string, lang: Language) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function nightsBetween(checkIn: string, checkOut: string) {
+  if (!checkIn || !checkOut) return 0;
+  const [a, b] = [checkIn, checkOut].map(value => { const [y, m, d] = value.split('-').map(Number); return Date.UTC(y, m - 1, d); });
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
 
 // Local calendar date (YYYY-MM-DD); toISOString() would use UTC and can be off by a day.
 function localISODate(offsetDays = 0) {
@@ -54,10 +71,11 @@ interface BookingFormProps {
   onSubmit: (request: BookingRequest) => Promise<SubmitResult>;
   onMissingService: () => void;
   onInvalid: (message: string) => void;
+  onClose?: () => void;
 }
 
-export default function BookingForm({ selectedService, onSubmit, onMissingService, onInvalid }: BookingFormProps) {
-  const { t, pick } = useLanguage();
+export default function BookingForm({ selectedService, onSubmit, onMissingService, onInvalid, onClose }: BookingFormProps) {
+  const { t, pick, lang } = useLanguage();
   const ref = useScrollReveal<HTMLFormElement>();
   const [form, setForm] = useState<FormFields>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -79,6 +97,12 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
   const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setForm(current => ({ ...current, [event.target.name]: event.target.value }));
   };
+  // A new arrival date moves the departure along when it would no longer be after it.
+  const changeArrival = (event: ChangeEvent<HTMLInputElement>) => {
+    const checkIn = event.target.value;
+    setForm(current => ({ ...current, checkIn, checkOut: checkIn && (!current.checkOut || current.checkOut <= checkIn || current.checkOut > addDays(checkIn, MAX_NIGHTS)) ? addDays(checkIn, 1) : current.checkOut }));
+  };
+  const nights = nightsBetween(form.checkIn, form.checkOut);
   const setParty = (size: number) => setForm(current => ({ ...current, guests: String(Math.min(MAX_PARTY, Math.max(1, size))) }));
 
   // Picking another place goes back to the details.
@@ -235,9 +259,12 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
 
   return (
     <form ref={ref} id="booking-form" className="booking-form panel reveal" onSubmit={handleSubmit}>
-      <div>
-        <Badge>{t('yourRequest')}</Badge>
-        <h2>{t('bookingDetails')}</h2>
+      <div className="booking-form-head">
+        <div>
+          <Badge>{t('yourRequest')}</Badge>
+          <h2>{t('bookingDetails')}</h2>
+        </div>
+        {onClose && <button type="button" className="booking-form-close" onClick={onClose} aria-label={t('close')} title={t('close')}>✕</button>}
       </div>
 
       <div className={classNames('selected-service-box', selectedService && 'filled')}>
@@ -322,38 +349,67 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
             <input className="input" type="email" autoComplete="email" dir="ltr" name="email" value={form.email} onChange={handleChange} placeholder="name@example.com" />
           </label>
 
-          <div className="form-row">
-            {isHotel ? <>
-              <label className="field">
-                <span>{t('checkIn')}</span>
-                <input className="input" type="date" name="checkIn" value={form.checkIn} onChange={handleChange} min={localISODate()} required />
-              </label>
-              <label className="field">
-                <span>{t('checkOut')}</span>
-                <input className="input" type="date" name="checkOut" value={form.checkOut} onChange={handleChange} min={form.checkIn ? addDays(form.checkIn, 1) : localISODate(1)} required />
-              </label>
-              <label className="field">
-                <span>{t('roomType')}</span>
-                <select className="input" name="roomType" value={form.roomType} onChange={event => { const option = roomOptions.find(item => item.value === event.target.value) ?? roomOptions[0]; setForm(current => ({ ...current, roomType: option.value, roomPrice: option.price })); }} required>
-                  {roomOptions.map(option => <option key={option.value} value={option.value}>{t(option.labelKey)} — {option.price} {t('perNight')}</option>)}
-                </select>
-                <strong className="room-price">{t('priceLabel')}: {form.roomPrice} {t('perNight')}</strong>
-              </label>
-            </> : <label className="field">
-              <span>{t('date')}</span>
-              <input className="input" type="date" name="date" value={form.date} onChange={handleChange} min={localISODate()} required />
-            </label>}
+          {isHotel ? (
+            <div className="stay-picker">
+              <div className="stay-dates">
+                <label className={classNames('stay-date', form.checkIn && 'is-set')}>
+                  <small>{t('stayArrival')}</small>
+                  <strong>{form.checkIn ? dayLabel(form.checkIn, lang) : t('stayPickDate')}</strong>
+                  <input type="date" name="checkIn" value={form.checkIn} onChange={changeArrival} min={localISODate()} required aria-label={t('checkIn')} />
+                </label>
+                <span className={classNames('stay-nights', nights > 0 && 'is-set')} aria-live="polite">{nights > 0 ? nightsPhrase(nights, lang) : '⟷'}</span>
+                <label className={classNames('stay-date', form.checkOut && 'is-set')}>
+                  <small>{t('stayDeparture')}</small>
+                  <strong>{form.checkOut ? dayLabel(form.checkOut, lang) : t('stayPickDate')}</strong>
+                  <input type="date" name="checkOut" value={form.checkOut} onChange={handleChange} min={form.checkIn ? addDays(form.checkIn, 1) : localISODate(1)} max={form.checkIn ? addDays(form.checkIn, MAX_NIGHTS) : undefined} required aria-label={t('checkOut')} />
+                </label>
+              </div>
 
-            <label className="field">
-              <span>{t('guests')}</span>
-              <select className="input" name="guests" value={Number(form.guests) > 4 ? '4+' : form.guests} onChange={handleChange}>
-                <option value="1">{t('guests1')}</option>
-                <option value="2">{t('guests2')}</option>
-                <option value="3">{t('guests3')}</option>
-                <option value="4+">{t('guests4')}</option>
-              </select>
-            </label>
-          </div>
+              <fieldset className="room-options">
+                <legend>{t('roomType')}</legend>
+                {roomOptions.map(option => (
+                  <label key={option.value} className={classNames('room-option', form.roomType === option.value && 'is-selected')}>
+                    <input type="radio" name="roomType" value={option.value} checked={form.roomType === option.value} onChange={() => setForm(current => ({ ...current, roomType: option.value, roomPrice: option.price }))} />
+                    <span className="room-option-name">{t(option.labelKey)}</span>
+                    <span className="room-option-price"><b>{option.price}</b> {t('perNight')}</span>
+                  </label>
+                ))}
+              </fieldset>
+
+              <div className="field">
+                <span>{t('guests')}</span>
+                <div className="party-stepper" role="group" aria-label={t('guests')}>
+                  <button type="button" onClick={() => setForm(current => ({ ...current, guests: String(Math.max(1, partySize - 1)) }))} disabled={partySize <= 1} aria-label="-">−</button>
+                  <output aria-live="polite">{peoplePhrase(partySize, lang)}</output>
+                  <button type="button" onClick={() => setForm(current => ({ ...current, guests: String(Math.min(MAX_HOTEL_GUESTS, partySize + 1)) }))} disabled={partySize >= MAX_HOTEL_GUESTS} aria-label="+">+</button>
+                </div>
+              </div>
+
+              <div className={classNames('stay-summary', nights > 0 && 'is-ready')}>
+                {nights > 0 ? <>
+                  <span>{nightsPhrase(nights, lang)} × {form.roomPrice} {t('currencySar')}</span>
+                  <strong>{t('stayTotal')}: {nights * form.roomPrice} {t('currencySar')}</strong>
+                  <small>{t('stayTotalNote')}</small>
+                </> : <span>{t('stayPickDates')}</span>}
+              </div>
+            </div>
+          ) : (
+            <div className="form-row">
+              <label className="field">
+                <span>{t('date')}</span>
+                <input className="input" type="date" name="date" value={form.date} onChange={handleChange} min={localISODate()} required />
+              </label>
+              <label className="field">
+                <span>{t('guests')}</span>
+                <select className="input" name="guests" value={Number(form.guests) > 4 ? '4+' : form.guests} onChange={handleChange}>
+                  <option value="1">{t('guests1')}</option>
+                  <option value="2">{t('guests2')}</option>
+                  <option value="3">{t('guests3')}</option>
+                  <option value="4+">{t('guests4')}</option>
+                </select>
+              </label>
+            </div>
+          )}
           {notesField}
         </>
       )}

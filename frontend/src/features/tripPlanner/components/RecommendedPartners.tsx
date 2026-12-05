@@ -25,7 +25,7 @@ export default function RecommendedPartners() {
       <p className="text-soft">{t('tripPartnersText')}</p>
 
       {recommendedPartners.map(partner => (
-        <Link key={partner.id} to="/booking" className="partner-item">
+        <Link key={partner.id} to={`/booking?service=${encodeURIComponent(partner.id)}`} className="partner-item">
           <img src={partner.image} alt={pick(partner.name, partner.nameAr)} loading="lazy" />
           <div>
             <h4>{pick(partner.name, partner.nameAr)}</h4>

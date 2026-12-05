@@ -833,6 +833,46 @@ describe('Security hardening', () => {
     });
 });
 
+describe('Cafes and Google Maps links', () => {
+    test('cafes are listed but take no bookings', async () => {
+        const cafe = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: `Walk In Cafe ${Date.now()}`, nameAr: 'مقهى بدون حجز', category: 'cafe' } });
+        assert.equal(cafe.status, 201, cafe.text);
+        const refused = await api('POST', '/api/bookings', { body: booking(cafe.body.slug, { date: isoDate(2) }) });
+        assert.equal(refused.status, 400);
+        assert.equal(refused.body.code, 'NOT_BOOKABLE');
+        await api('DELETE', `/api/admin/providers/${cafe.body.id}`, { token: adminToken });
+    });
+
+    test('an establishment keeps its Google Maps link, and only Google links are accepted', async () => {
+        const name = `Mapped Tour ${Date.now()}`;
+        const bad = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: name, nameAr: 'جولة', category: 'tour', googleMapsUrl: 'https://evil.example/maps' } });
+        assert.equal(bad.status, 400);
+        assert.equal(bad.body.code, 'INVALID_MAPS_URL');
+        const link = 'https://www.google.com/maps/place/Jubbah+Rock+Art/@28.0,40.9,15z';
+        const created = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: name, nameAr: 'جولة', category: 'tour', googleMapsUrl: link } });
+        assert.equal(created.status, 201, created.text);
+        const row = () => api('GET', '/api/admin/providers', { token: adminToken }).then(result => result.body.find(item => item.id === created.body.id));
+        assert.equal((await row()).google_maps_url, link);
+        const share = 'https://maps.app.goo.gl/AbCdEf123';
+        const edited = await api('PATCH', `/api/admin/providers/${created.body.id}`, { token: adminToken, body: { businessName: name, nameAr: 'جولة', category: 'tour', googleMapsUrl: share } });
+        assert.equal(edited.status, 200, edited.text);
+        assert.equal((await row()).google_maps_url, share);
+        const listed = (await api('GET', '/api/services')).body.find(item => item.id === created.body.slug);
+        assert.equal(listed.googleMapsUrl, share, 'visitors get the link');
+        await api('DELETE', `/api/admin/providers/${created.body.id}`, { token: adminToken });
+    });
+
+    test('without a Google key the admin gets a clear answer', async () => {
+        const sync = await api('POST', '/api/booking/ratings/sync', { token: adminToken });
+        assert.equal(sync.status, 503);
+        assert.equal(sync.body.code, 'NO_GOOGLE_KEY');
+        const providers = (await api('GET', '/api/admin/providers', { token: adminToken })).body;
+        const linked = await api('POST', `/api/admin/providers/${providers[0].id}/google-link`, { token: adminToken });
+        assert.equal(linked.status, 503);
+        assert.equal(linked.body.code, 'NO_GOOGLE_KEY');
+    });
+});
+
 describe('Trip planner catalog', () => {
     test('AI activity ids only include attractions, restaurants and cafes', async () => {
         const { getCatalog } = require('../src/planner/catalog');

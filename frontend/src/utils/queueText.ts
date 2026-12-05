@@ -35,3 +35,10 @@ export function guestsPhrase(count: number) {
   if (count === 2) return 'نزيلين';
   return count <= 10 ? `${count} نزلاء` : `${count} نزيل`;
 }
+
+export function nightsPhrase(count: number, lang: Language) {
+  if (lang === 'en') return `${count} ${count === 1 ? 'night' : 'nights'}`;
+  if (count === 1) return 'ليلة واحدة';
+  if (count === 2) return 'ليلتين';
+  return count <= 10 ? `${count} ليالٍ` : `${count} ليلة`;
+}

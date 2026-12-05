@@ -102,11 +102,14 @@ export default function BookingPage() {
     .sort((a, b) => b.rating - a.rating);
 
   const handleSelect = (service: Service) => {
+    // Cafes are listed for visitors to find, but take no bookings.
+    if (service.type === 'cafe') return;
     setSelectedService(service);
-    // في الجوال النموذج تحت القائمة، فننزل له تلقائياً
-    if (window.matchMedia('(max-width: 900px)').matches) {
-      requestAnimationFrame(() => document.getElementById('booking-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    }
+    // The form only appears once a service is chosen: bring it into view (on phones it sits
+    // under the list). Two frames, so it has been drawn before scrolling to it.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.getElementById('booking-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
   };
 
   const handleSubmit = async (request: BookingRequest): Promise<SubmitResult> => {
@@ -186,7 +189,7 @@ export default function BookingPage() {
         </section>
       )}
 
-      <div className="booking-layout">
+      <div className={`booking-layout${selectedService ? ' has-form' : ''}`}>
         <section>
           <div className="booking-subheading">
             <h2>{t('providersTitle')}</h2>
@@ -210,12 +213,16 @@ export default function BookingPage() {
           </div>
         </section>
 
-        <BookingForm
-          selectedService={selectedService}
-          onSubmit={handleSubmit}
-          onMissingService={() => showToast(t('chooseServiceFirst'), 'error')}
-          onInvalid={message => showToast(message, 'error')}
-        />
+        {/* "Your request" shows only after a service is chosen. */}
+        {selectedService && (
+          <BookingForm
+            selectedService={selectedService}
+            onSubmit={handleSubmit}
+            onMissingService={() => showToast(t('chooseServiceFirst'), 'error')}
+            onInvalid={message => showToast(message, 'error')}
+            onClose={() => setSelectedService(null)}
+          />
+        )}
       </div>
 
       <Toast toast={toast} />

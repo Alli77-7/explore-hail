@@ -12,7 +12,7 @@ const { ensureSchema } = require("./config/ensureSchema");
 const { parsePreferences, generatePlan } = require("./planner/aiPlanner");
 const seedAttractions = require("./data/attractions.json");
 const { getCatalog } = require("./planner/catalog");
-const { startGoogleRatingScheduler, syncGoogleRatings } = require("./services/googleRatings");
+const { startGoogleRatingScheduler, syncGoogleRatings, linkGooglePlace, isGoogleMapsUrl } = require("./services/googleRatings");
 const { issueToken, setSessionCookie, clearSessionCookie, requireAuth, requireProvider, requireAdmin, verifyPassword, verifiedPhone, roleOf, useSessionDatabase } = require("./auth");
 const { registerPhoneVerification, saudiMobile } = require("./phoneVerification");
 const { createGuestAlerts, PHONE_VERIFICATION } = require("./guestAlerts");
@@ -107,7 +107,14 @@ const optionalText = (value, max = 255) => (value === undefined ? undefined : va
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,39}$/;
 // Establishment fields from the admin forms, cut to the size of their database columns.
 // Anything that isn't text (a number, an object) is dropped instead of reaching a query.
-const FIELD_LIMITS = { fullName: 100, businessName: 150, nameAr: 150, category: 20, typeLabel: 100, typeLabelAr: 100, contact: 100, location: 200, locationAr: 200, price: 50, priceAr: 100 };
+const FIELD_LIMITS = { googleMapsUrl: 500, fullName: 100, businessName: 150, nameAr: 150, category: 20, typeLabel: 100, typeLabelAr: 100, contact: 100, location: 200, locationAr: 200, price: 50, priceAr: 100 };
+const INVALID_MAPS_URL = { code: 'INVALID_MAPS_URL', error: 'Paste a Google Maps link (https://maps.app.goo.gl/... or https://www.google.com/maps/...)' };
+// After an establishment is added or its Google Maps link changes, find it on Google in the
+// background (when GOOGLE_MAPS_API_KEY is set), so its rating shows without a manual sync.
+function linkInBackground(providerId) {
+    if (!process.env.GOOGLE_MAPS_API_KEY) return;
+    linkGooglePlace(db, providerId).catch(error => console.error('Google link failed:', error.message));
+}
 function limitedFields(body) {
     return Object.fromEntries(Object.entries(FIELD_LIMITS).map(([key, max]) => [key, text(body?.[key]).slice(0, max)]));
 }
@@ -281,6 +288,7 @@ app.get("/api/booking", async (req, res) => {
 app.post("/api/booking/ratings/sync", requireAuth, requireAdmin, requireDatabase, async (req, res) => {
     try {
         const result = await syncGoogleRatings(db);
+        if (result.code === 'NO_GOOGLE_KEY') return res.status(503).json({ code: 'NO_GOOGLE_KEY', error: result.reason });
         res.json(result);
     } catch (err) {
         console.error("Failed to sync Google ratings:", err.message);
@@ -402,6 +410,8 @@ app.post(["/api/bookings", "/api/booking"], async (req, res) => {
         const provider = providers[0];
         const fail = async (status, body) => { await connection.rollback(); return res.status(status).json(body); };
         if (!provider) return fail(404, { error: "Service not found" });
+        // Cafes are walk-in places: listed on the site and in trip plans, but not booked.
+        if (provider.category === "cafe") return fail(400, { code: "NOT_BOOKABLE", error: "This place takes no bookings" });
         const isHotel = provider.category === "hotel";
         const isRestaurant = provider.category === "restaurant";
         if (!isRestaurant && !name) return fail(400, { error: "Name is required" });
@@ -547,7 +557,7 @@ app.get('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asyn
         const [rows] = await db.promise().execute(
             `SELECT sp.id, sp.slug, sp.business_name, sp.name_ar, sp.category, sp.type_label,
                     sp.type_label_ar, sp.contact_info, sp.location, sp.location_ar, sp.rating,
-                    sp.price_range, sp.price_range_ar, sp.image_url, u.id AS user_id, u.username, u.email,
+                    sp.price_range, sp.price_range_ar, sp.image_url, sp.google_place_id, sp.google_maps_url, sp.google_rating_count, u.id AS user_id, u.username, u.email,
                     u.full_name, u.user_type
              FROM service_providers sp LEFT JOIN users u ON u.id = sp.user_id ORDER BY sp.id DESC`,
         );
@@ -571,7 +581,7 @@ async function ownLoginUserId(connection, providerId) {
 
 app.post('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
     const { username, password, linkProviderId } = req.body || {};
-    const { fullName, businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr } = limitedFields(req.body);
+    const { fullName, businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr, googleMapsUrl } = limitedFields(req.body);
     const normalizedUsername = text(username).toLowerCase();
     const linkId = linkProviderId ? Number(linkProviderId) : null;
     if (!normalizedUsername || typeof password !== 'string' || password.length < 8 || password.length > 200) {
@@ -586,6 +596,7 @@ app.post('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asy
     if (linkId === null && (!text(businessName) || !providerCategories.includes(category))) {
         return res.status(400).json({ error: 'Business name and valid category are required' });
     }
+    if (googleMapsUrl && !isGoogleMapsUrl(googleMapsUrl)) return res.status(400).json(INVALID_MAPS_URL);
     let connection;
     try {
         connection = await db.promise().getConnection();
@@ -618,12 +629,13 @@ app.post('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asy
         const [providerResult] = await connection.execute(
             `INSERT INTO service_providers
              (user_id, slug, business_name, name_ar, category, type_label, type_label_ar, description,
-              contact_info, rating, price_range, price_range_ar, location, location_ar, image_url)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '/uploads/services/default.svg')`,
-            [userResult.insertId, slug, text(businessName), text(nameAr) || text(businessName), category, text(typeLabel) || labels.en, text(typeLabelAr) || labels.ar, `${text(businessName)} service`, text(contact), text(price), text(priceAr) || text(price), text(location) || 'Hail, Saudi Arabia', text(locationAr) || 'حائل، المملكة العربية السعودية'],
+              contact_info, rating, price_range, price_range_ar, location, location_ar, image_url, google_maps_url)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '/uploads/services/default.svg', ?)`,
+            [userResult.insertId, slug, text(businessName), text(nameAr) || text(businessName), category, text(typeLabel) || labels.en, text(typeLabelAr) || labels.ar, `${text(businessName)} service`, text(contact), text(price), text(priceAr) || text(price), text(location) || 'Hail, Saudi Arabia', text(locationAr) || 'حائل، المملكة العربية السعودية', googleMapsUrl || null],
         );
         await connection.commit();
         res.status(201).json({ id: providerResult.insertId, slug, linked: false });
+        linkInBackground(providerResult.insertId);
     } catch (error) {
         if (connection) await connection.rollback().catch(() => {});
         const duplicate = error.code === 'ER_DUP_ENTRY';
@@ -633,10 +645,11 @@ app.post('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asy
 });
 
 app.post('/api/admin/services', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
-    const { businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr } = limitedFields(req.body);
+    const { businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr, googleMapsUrl } = limitedFields(req.body);
     if (!text(businessName) || !text(nameAr) || !providerCategories.includes(category)) {
         return res.status(400).json({ error: 'Business name, Arabic name, and valid category are required' });
     }
+    if (googleMapsUrl && !isGoogleMapsUrl(googleMapsUrl)) return res.status(400).json(INVALID_MAPS_URL);
     try {
         const connection = db.promise();
         const slug = await uniqueProviderSlug(connection, slugify(businessName) || `establishment-${Date.now()}`);
@@ -644,11 +657,12 @@ app.post('/api/admin/services', requireAuth, requireAdmin, requireDatabase, asyn
         const [result] = await connection.execute(
             `INSERT INTO service_providers
              (user_id, slug, business_name, name_ar, category, type_label, type_label_ar, description,
-              contact_info, rating, price_range, price_range_ar, location, location_ar, image_url)
-             VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '/uploads/services/default.svg')`,
-            [slug, text(businessName), text(nameAr), category, text(typeLabel) || labels.en, text(typeLabelAr) || labels.ar, `${text(businessName)} service`, text(contact), text(price), text(priceAr) || text(price), text(location), text(locationAr) || text(location)],
+              contact_info, rating, price_range, price_range_ar, location, location_ar, image_url, google_maps_url)
+             VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '/uploads/services/default.svg', ?)`,
+            [slug, text(businessName), text(nameAr), category, text(typeLabel) || labels.en, text(typeLabelAr) || labels.ar, `${text(businessName)} service`, text(contact), text(price), text(priceAr) || text(price), text(location), text(locationAr) || text(location), googleMapsUrl || null],
         );
         res.status(201).json({ id: result.insertId, slug, hasAccount: false });
+        linkInBackground(result.insertId);
     } catch (error) {
         console.error('Public service creation failed:', error.message);
         res.status(500).json({ error: error.code === 'ER_DUP_ENTRY' ? 'An establishment with this name already exists' : 'Failed to create service' });
@@ -664,6 +678,8 @@ app.patch('/api/admin/providers/:id', requireAuth, requireAdmin, requireDatabase
     if (password && (typeof password !== 'string' || password.length < 8 || password.length > 200)) {
         return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
+    const mapsUrl = optionalText(body.googleMapsUrl, 500);
+    if (mapsUrl && !isGoogleMapsUrl(mapsUrl)) return res.status(400).json(INVALID_MAPS_URL);
     // Only fields sent in the request are changed, so editing the name never wipes the
     // contact number, location, or price that the form didn't include.
     const columns = {
@@ -682,7 +698,7 @@ app.patch('/api/admin/providers/:id', requireAuth, requireAdmin, requireDatabase
     try {
         connection = await db.promise().getConnection();
         await connection.beginTransaction();
-        const [rows] = await connection.execute('SELECT id, category, user_id, location, location_ar, price_range, price_range_ar FROM service_providers WHERE id = ? FOR UPDATE', [req.params.id]);
+        const [rows] = await connection.execute('SELECT id, category, user_id, location, location_ar, price_range, price_range_ar, google_maps_url FROM service_providers WHERE id = ? FOR UPDATE', [req.params.id]);
         const current = rows[0];
         if (!current) { await connection.rollback(); return res.status(404).json({ error: 'Provider not found' }); }
         // Arabic copies that only mirrored the English value follow it; real translations are kept.
@@ -693,6 +709,12 @@ app.patch('/api/admin/providers/:id', requireAuth, requireAdmin, requireDatabase
         if (category !== current.category) {
             columns.type_label = columns.type_label || categoryLabels[category].en;
             columns.type_label_ar = columns.type_label_ar || categoryLabels[category].ar;
+        }
+        // A new Google Maps link means a new place: forget the old one and find the new one.
+        const mapsChanged = mapsUrl !== undefined && mapsUrl !== (current.google_maps_url || '');
+        if (mapsChanged) {
+            columns.google_maps_url = mapsUrl || null;
+            columns.google_place_id = null;
         }
         const updates = Object.entries(columns).filter(([, value]) => value !== undefined);
         await connection.execute(
@@ -706,6 +728,7 @@ app.patch('/api/admin/providers/:id', requireAuth, requireAdmin, requireDatabase
         }
         await connection.commit();
         res.json({ updated: true });
+        if (mapsChanged && mapsUrl) linkInBackground(current.id);
     } catch (error) {
         if (connection) await connection.rollback().catch(() => {});
         console.error('Provider update failed:', error.message);
@@ -770,6 +793,24 @@ app.post('/api/admin/providers/:id/image', requireAuth, requireAdmin, requireDat
             res.status(500).json({ error: 'Failed to save provider image' });
         }
     });
+});
+
+// Find one establishment on Google Maps now and store its rating ("Link to Google Maps").
+app.post('/api/admin/providers/:id/google-link', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
+    try {
+        const result = await linkGooglePlace(db, Number(req.params.id));
+        if (result.linked) return res.json(result);
+        const answers = {
+            NO_GOOGLE_KEY: [503, 'GOOGLE_MAPS_API_KEY is not configured'],
+            NOT_FOUND: [404, 'Provider not found'],
+            PLACE_NOT_FOUND: [404, 'Google Maps found no place for this establishment'],
+        };
+        const [status, error] = answers[result.reason] || [502, 'Google Maps could not be reached'];
+        res.status(status).json({ code: result.reason, error });
+    } catch (error) {
+        console.error('Google link failed:', error.message);
+        res.status(500).json({ error: 'Failed to link Google Maps' });
+    }
 });
 
 function requireOwnProvider(req, res, next) {

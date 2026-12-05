@@ -156,3 +156,5 @@
   .admin-form-footer .btn { flex: 1; min-width: 0; }
 }
 @media (max-width: 420px) { .dashboard-grid { grid-template-columns: 1fr; } }
+.admin-badge.is-google { background: rgba(26, 115, 232, .1); color: #1a5fc8; }
+[data-theme='dark'] .admin-badge.is-google { color: #8ab4f8; }
