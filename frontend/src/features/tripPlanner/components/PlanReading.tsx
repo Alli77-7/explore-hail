@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { interestOptions, paceLabels } from '../planner.data';
 import type { PlanInsight, SmartPlan } from '../planner.types';
+import { daysPhrase } from '../../../utils/queueText';
 
 // نوحّد الحروف عشان "انا" تطابق "أنا" و "٢٠" تطابق "20"
 // كل حرف يتبدل بحرف واحد، فالمواقع تبقى نفسها في النص الأصلي
@@ -45,7 +46,7 @@ function highlightRequest(request: string, insights: PlanInsight[]): ReactNode[]
 }
 
 export default function PlanReading({ plan }: { plan: SmartPlan }) {
-  const { t, pick } = useLanguage();
+  const { t, pick, lang } = useLanguage();
   const { understanding, insights, stay, request } = plan;
   const interestLabels = interestOptions.filter(option => understanding.interests.includes(option.id));
 
@@ -62,7 +63,7 @@ export default function PlanReading({ plan }: { plan: SmartPlan }) {
 
         <ul className="reading-facts">
           {understanding.travelers && <li>{understanding.travelers}</li>}
-          <li>{understanding.tripDays} {t(understanding.tripDays === 1 ? 'dayCountOne' : 'dayCount')}</li>
+          <li>{daysPhrase(understanding.tripDays, lang)}</li>
           <li>{t(paceLabels[understanding.pace])}</li>
           {interestLabels.map(option => <li key={option.id}>{t(option.label)}</li>)}
         </ul>

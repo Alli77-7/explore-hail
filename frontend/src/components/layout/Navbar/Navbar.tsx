@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { classNames } from '../../../utils/helpers';
-import { getCurrentRole, isAuthenticated } from '../../../services/auth';
+import { getCurrentRole, homePathForRole, isAuthenticated } from '../../../services/auth';
 import LanguageSwitcher from '../../ui/LanguageSwitcher/LanguageSwitcher';
 import ThemeToggle from '../../ui/ThemeToggle/ThemeToggle';
 import DesktopNavigation from './DesktopNavigation';
@@ -17,6 +17,7 @@ const MORPH_DURATION = 500;
 export default function Navbar() {
   const { t, lang } = useLanguage();
   const location = useLocation();
+  const signedIn = isAuthenticated();
   const navbarRef = useRef<HTMLElement>(null);
   const triggerElementsRef = useRef<Partial<Record<MenuId, HTMLButtonElement>>>({});
   const closeTimerRef = useRef<number | null>(null);
@@ -150,26 +151,16 @@ export default function Navbar() {
           type="button"
           className="navbar-login-btn"
           onClick={() => {
-            const authenticated = isAuthenticated();
-            const role = getCurrentRole();
-            window.location.assign(
-              !authenticated
-                ? '/login'
-                : role === 'restaurant'
-                  ? '/restaurant-queue'
-                  : role === 'hotel'
-                    ? '/hotel-dashboard'
-                    : '/dashboard',
-            );
+            window.location.assign(signedIn ? homePathForRole(getCurrentRole()) : '/login');
           }}
-          aria-label={lang === 'ar' ? 'تسجيل الدخول' : 'Sign in'}
+          aria-label={signedIn ? (lang === 'ar' ? 'لوحة التحكم' : 'Dashboard') : (lang === 'ar' ? 'تسجيل الدخول' : 'Sign in')}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
             <path d="m10 17 5-5-5-5" />
             <path d="M15 12H3" />
           </svg>
-          <span>{lang === 'ar' ? 'تسجيل الدخول' : 'Sign in'}</span>
+          <span>{signedIn ? (lang === 'ar' ? 'لوحة التحكم' : 'Dashboard') : (lang === 'ar' ? 'تسجيل الدخول' : 'Sign in')}</span>
         </button>
         <LanguageSwitcher />
         <ThemeToggle />

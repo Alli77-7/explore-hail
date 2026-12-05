@@ -1,6 +1,7 @@
 // نافذة تفاصيل المعلم (تفتح من زر "عرض التفاصيل")
 import { useNavigate } from 'react-router-dom';
 import Badge from '../../../components/ui/Badge/Badge';
+import PlaceImage from '../../../components/ui/PlaceImage/PlaceImage';
 import Button from '../../../components/ui/Button/Button';
 import Modal from '../../../components/ui/Modal/Modal';
 import Rating from '../../../components/ui/Rating/Rating';
@@ -45,7 +46,7 @@ export default function AttractionDetails({
       labelledBy="attraction-details-title"
     >
       <div className="details-media">
-        <img src={imageUrl} alt={name} />
+        <PlaceImage src={imageUrl} alt={name} />
 
         <Badge variant="dark">
           {t(attraction.category)}

@@ -3,6 +3,7 @@ import Button from '../../../components/ui/Button/Button';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { dayOptions, interestOptions, requestExamples } from '../planner.data';
 import type { Interest, TripPreferences } from '../planner.types';
+import { daysPhrase } from '../../../utils/queueText';
 
 const MAX_REQUEST_LENGTH = 800;
 
@@ -14,7 +15,7 @@ interface TripComposerProps {
 }
 
 export default function TripComposer({ preferences, onChange, onGenerate, loading }: TripComposerProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   // إضافة الاهتمام إذا مو موجود، وحذفه إذا موجود
   const toggleInterest = (interest: Interest) => {
@@ -94,7 +95,7 @@ export default function TripComposer({ preferences, onChange, onGenerate, loadin
                   checked={preferences.days === days}
                   onChange={() => onChange({ ...preferences, days })}
                 />
-                <span>{days} {t(days === 1 ? 'dayCountOne' : 'dayCount')}</span>
+                <span>{daysPhrase(days, lang)}</span>
               </label>
             ))}
           </div>

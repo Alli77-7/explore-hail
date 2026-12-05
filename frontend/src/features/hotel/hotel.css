@@ -1,5 +1,5 @@
 .hotel-page { min-height: 70vh; }
-.hotel-container { max-width: 1100px; margin: 0 auto; }
+.hotel-container { max-width: 1100px; margin: 0 auto; padding-inline: 20px; }
 .hotel-header { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; margin-bottom: 30px; }
 .hotel-header h1, .hotel-list h2 { margin: 6px 0; }
 .hotel-header p { color: var(--color-text-soft, #667085); }
@@ -20,8 +20,14 @@
 .hotel-arrival-row span { color: var(--color-text-soft, #667085); }
 .hotel-arrival-row em { color: var(--color-primary, #1f6f5b); font-style: normal; font-weight: 700; }
 .hotel-booking-action { display: grid; justify-items: end; gap: 8px; }
-.hotel-status { font-size: .82rem; font-weight: 700; color: #16704e; }
-.hotel-status.checked-in { color: #7c3aed; }
+.hotel-status { padding: 4px 10px; border-radius: var(--radius-pill); font-size: .78rem; font-weight: 800; color: var(--color-gold-deep); background: rgba(215, 166, 66, .14); }
+.hotel-status.confirmed { color: var(--color-green); background: rgba(20, 132, 68, .1); }
+.hotel-status.completed { color: var(--color-lavender); background: rgba(124, 58, 237, .1); }
+.hotel-status.cancelled, .hotel-status.rejected { color: var(--color-text-soft); background: var(--color-muted); }
+.hotel-booking.is-closed { opacity: .65; }
+.hotel-booking-buttons { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.hotel-booking-buttons .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.hotel-cancel { color: var(--color-red); }
 .room-price { color: var(--color-primary, #1f6f5b); font-size: .9rem; }
-@media (max-width: 700px) { .hotel-stats { grid-template-columns: 1fr; } .hotel-header, .hotel-list-heading { flex-direction: column; align-items: stretch; } .hotel-booking { grid-template-columns: 1fr; } .hotel-booking-action { justify-items: start; } }
+@media (max-width: 700px) { .hotel-stats { gap: 8px; } .hotel-stats article { padding: 12px 10px; gap: 4px; border-radius: 16px; } .hotel-stats span { font-size: .78rem; line-height: 1.4; } .hotel-stats strong { font-size: 1.5rem; } .hotel-header, .hotel-list-heading { flex-direction: column; align-items: stretch; } .hotel-booking { grid-template-columns: 1fr; } .hotel-booking-action { justify-items: start; } }
 @media (max-width: 700px) { .hotel-filters, .hotel-arrival-row { grid-template-columns: 1fr; } }

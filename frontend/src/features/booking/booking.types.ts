@@ -19,14 +19,18 @@ export interface Service {
   locationAr: string;
   contact: string;
   image: string;
+  /** Restaurants: whether the online waiting list is open, and how many parties are in it. */
+  queueOpen?: boolean;
+  waiting?: number;
 }
 
 // بيانات نموذج الحجز
 export interface BookingRequest {
   serviceId: string;
-  fullName: string;
-  email: string;
+  fullName?: string;
+  email?: string;
   phone: string;
+  phoneToken?: string;
   date: string;
   checkIn?: string;
   checkOut?: string;

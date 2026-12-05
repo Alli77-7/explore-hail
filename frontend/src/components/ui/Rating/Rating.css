@@ -7,3 +7,10 @@
 [data-theme='dark'] .rating {
   color: var(--color-gold-light);
 }
+
+.rating-new {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: .8rem;
+  background: rgba(215, 166, 66, .14);
+}

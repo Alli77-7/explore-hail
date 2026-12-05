@@ -39,7 +39,10 @@ async function getCatalog(connection) {
                    location, location_ar AS locationAr, image_url AS image,
                    google_place_id AS googlePlaceId, google_maps_url AS googleMapsUrl,
                    google_rating_count AS googleRatingCount,
-                   google_rating_updated_at AS ratingUpdatedAt
+                   google_rating_updated_at AS ratingUpdatedAt,
+                   queue_open AS queueOpen,
+                   (SELECT COUNT(*) FROM bookings b
+                    WHERE b.provider_id = service_providers.id AND b.status IN ('pending', 'confirmed')) AS waiting
             FROM service_providers
             WHERE slug IS NOT NULL
             ORDER BY id
@@ -47,7 +50,12 @@ async function getCatalog(connection) {
     ]);
 
     const attractions = attractionRows.map(place => ({ ...place, about: place.description }));
-    const services = serviceRows.map(service => ({ ...service, about: service.description }));
+    const services = serviceRows.map(service => ({
+        ...service,
+        about: service.description,
+        queueOpen: Boolean(service.queueOpen),
+        waiting: Number(service.waiting || 0),
+    }));
 
     return buildCatalog(attractions, services);
 }
@@ -60,7 +68,9 @@ function buildCatalog(attractions, services) {
         hotels: services.filter(service => service.category === "hotel"),
         services,
         interestCategories,
-        allPlaceIds: [...attractions, ...services].map(place => String(place.id)),
+        // Only places the itinerary can show as an activity; hotels go in stay.hotelId,
+        // and tours/cars were silently dropped by the frontend, leaving empty days.
+        allPlaceIds: [...attractions, ...services.filter(service => ["restaurant", "cafe"].includes(service.category))].map(place => String(place.id)),
         hotelIds: services.filter(service => service.category === "hotel").map(service => String(service.id)),
     };
 }

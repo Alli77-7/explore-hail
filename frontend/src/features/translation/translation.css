@@ -241,3 +241,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* On a phone the upload comes right after the title; the how-it-works steps follow it. */
+@media (max-width: 900px) {
+  .translation-page { display: flex; flex-direction: column; }
+  .translation-page .translation-layout { order: 1; }
+  .translation-page .translation-steps { order: 2; margin-top: 24px; }
+}

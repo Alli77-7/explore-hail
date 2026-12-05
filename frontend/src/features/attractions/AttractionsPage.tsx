@@ -24,6 +24,7 @@ export default function AttractionsPage() {
   const [attractions, setAttractions] = useState<Attraction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -50,19 +51,21 @@ export default function AttractionsPage() {
 
   useEffect(() => {
     async function loadAttractions() {
+      setLoading(true);
+      setError(null);
       try {
         const data = await getAttractions();
         setAttractions(data);
       } catch (err) {
         console.error(err);
-        setError('Failed to load attractions');
+        setError('load-failed');
       } finally {
         setLoading(false);
       }
     }
 
     loadAttractions();
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     setFilter(initialFilter);
@@ -135,13 +138,7 @@ export default function AttractionsPage() {
       return firstIndex - secondIndex;
     });
 
-  if (loading) {
-    return <div>Loading attractions...</div>;
-  }
-
-  if (error) {
-    return <div>{error}</div>;
-  }
+  const filtering = query !== '' || filter !== 'all';
 
   return (
     <div className="container page-container">
@@ -180,9 +177,16 @@ export default function AttractionsPage() {
         ))}
       </div>
 
-      {visibleAttractions.length === 0 && (
+      {loading && <p className="attractions-empty">{t('attractionsLoading')}</p>}
+      {!loading && error && (
+        <div className="attractions-empty">
+          <p className="auth-error">{t('attractionsLoadFailed')}</p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReloadKey(value => value + 1)}>{t('retry')}</button>
+        </div>
+      )}
+      {!loading && !error && visibleAttractions.length === 0 && (
         <p className="attractions-empty">
-          {t('noResults')}
+          {t(filtering ? 'noResults' : 'attractionsNone')}
         </p>
       )}
 

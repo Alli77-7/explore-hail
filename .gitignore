@@ -40,3 +40,12 @@ __pycache__/
 
 # AI outputs
 ai/outputs/
+
+# Web Push key pair made on first start (keep it private)
+backend/.vapid.json
+
+# Images uploaded through the admin dashboard (and by the API tests) are data, not code
+backend/uploads/services/provider-*
+
+# Local Claude Code settings
+.claude/

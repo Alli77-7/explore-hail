@@ -1,0 +1,79 @@
+.queue-tickets { margin-bottom: var(--space-lg); scroll-margin-top: calc(var(--navbar-height) + 24px); }
+.queue-tickets h2 { margin: 0 0 var(--space-sm); font-size: 1.25rem; }
+.queue-tickets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--space-md); }
+
+.queue-ticket {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  border-radius: var(--radius-md);
+  color: #fff;
+  background: var(--gradient-dark);
+  box-shadow: var(--shadow-card);
+  animation: queue-ticket-in .35s ease;
+}
+
+.queue-ticket-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.queue-ticket-head small { color: var(--color-gold-soft); font-weight: 700; }
+.queue-ticket-head h3 { margin: 4px 0 0; color: #fff; font-size: 1.3rem; }
+.queue-ticket-live { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .08); color: var(--color-gold-light); font-size: .75rem; font-weight: 800; white-space: nowrap; }
+.queue-ticket-live i { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 0 rgba(74, 222, 128, .6); animation: queue-ticket-pulse 1.6s infinite; }
+
+.queue-ticket-body { display: grid; justify-items: center; gap: 2px; min-height: 140px; padding: 18px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, .06); border: 1px dashed rgba(242, 199, 109, .35); text-align: center; align-content: center; }
+.queue-ticket-count { font-size: clamp(3.6rem, 12vw, 5rem); line-height: 1; color: var(--color-gold-light); }
+.queue-ticket-label { color: var(--color-gold-soft); font-weight: 700; }
+.queue-ticket-message { font-size: 1.45rem; line-height: 1.5; color: var(--color-gold-light); }
+.queue-ticket.is-called .queue-ticket-body { background: rgba(74, 222, 128, .12); border-color: rgba(74, 222, 128, .5); }
+.queue-ticket.is-next .queue-ticket-body { background: rgba(242, 199, 109, .12); border-color: rgba(242, 199, 109, .6); border-style: solid; animation: queue-ticket-glow 2s ease-in-out infinite; }
+.queue-ticket.is-called .queue-ticket-body { animation: queue-ticket-glow-green 1.6s ease-in-out infinite; }
+.queue-ticket-groups { color: #fff; font-size: 1.1rem; font-weight: 800; }
+.queue-ticket-sub { color: rgba(255, 255, 255, .72); font-size: .9rem; }
+.queue-ticket-wait { margin-top: 10px; padding: 6px 14px; border-radius: var(--radius-pill); background: rgba(242, 199, 109, .14); color: var(--color-gold-light); font-weight: 800; font-size: .92rem; }
+
+.queue-ticket-progress { height: 6px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .1); overflow: hidden; }
+.queue-ticket-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-gold-soft), var(--color-gold-light)); transition: width .8s ease; }
+.queue-ticket.is-called .queue-ticket-progress span { background: #4ade80; }
+
+.queue-ticket-alerts { display: grid; gap: 8px; color: rgba(255, 255, 255, .72); font-size: .84rem; }
+.queue-ticket-alerts p { margin: 0; }
+.queue-ticket-notify-on { padding: 10px 12px; border-radius: var(--radius-xs); background: rgba(134, 239, 172, .1); color: #86efac; font-weight: 700; }
+.queue-ticket-alert-note { line-height: 1.6; }
+/* The main call to action on a waiting ticket: one tap and the guest can put the phone away. */
+.queue-ticket-push { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid rgba(242, 199, 109, .55); border-radius: var(--radius-sm, 14px); background: linear-gradient(135deg, rgba(242, 199, 109, .18), rgba(169, 106, 33, .12)); color: #fff; font: inherit; text-align: start; cursor: pointer; transition: background .2s ease, transform .2s ease; }
+.queue-ticket-push:hover { background: linear-gradient(135deg, rgba(242, 199, 109, .28), rgba(169, 106, 33, .2)); }
+.queue-ticket-push:active { transform: scale(.99); }
+.queue-ticket-push:disabled { opacity: .6; cursor: wait; }
+.queue-ticket-push strong { display: block; color: var(--color-gold-light); font-size: .98rem; }
+.queue-ticket-push small { display: block; margin-top: 2px; color: rgba(255, 255, 255, .7); font-size: .8rem; }
+.queue-ticket-push-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--gradient-gold); font-size: 1.15rem; animation: queue-bell 2.4s ease-in-out infinite; }
+@keyframes queue-bell { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(14deg); } 85% { transform: rotate(-12deg); } 92% { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .queue-ticket-push-icon { animation: none; } }
+.queue-ticket-install { display: grid; gap: 8px; }
+.queue-ticket-install-help { padding: 12px 14px; border-radius: var(--radius-xs); background: rgba(255, 255, 255, .06); }
+.queue-ticket-install-help strong { color: #fff; }
+.queue-ticket-install-help ol { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.queue-ticket-install-help li { display: flex; align-items: center; gap: 10px; }
+.queue-ticket-install-help li span { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: rgba(255, 255, 255, .12); color: var(--color-gold-light); font-weight: 800; }
+.queue-ticket.is-called .queue-ticket-message { color: #86efac; }
+.queue-ticket.is-served .queue-ticket-message, .queue-ticket.is-cancelled .queue-ticket-message { color: #fff; font-size: 1.15rem; }
+.queue-ticket.is-cancelled { opacity: .85; }
+
+.queue-ticket-meta { display: flex; gap: 10px; margin: 0; }
+.queue-ticket-meta div { flex: 1; padding: 10px 12px; border-radius: var(--radius-xs); background: rgba(255, 255, 255, .06); }
+.queue-ticket-meta dt { color: var(--color-gold-soft); font-size: .78rem; }
+.queue-ticket-meta dd { margin: 2px 0 0; font-weight: 800; }
+.queue-ticket-error { margin: 0; color: #fda29b; font-size: .85rem; }
+
+.queue-ticket-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.queue-ticket-actions .btn { color: #fff; border-color: rgba(255, 255, 255, .2); }
+.queue-ticket-actions .queue-ticket-leave { color: #fda29b; }
+.queue-ticket-actions .btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+
+.queue-ticket-spinner { width: 28px; height: 28px; border: 3px solid rgba(255, 255, 255, .25); border-top-color: var(--color-gold-light); border-radius: 50%; animation: queue-ticket-spin .8s linear infinite; }
+
+@keyframes queue-ticket-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes queue-ticket-pulse { 70% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); } 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); } }
+@keyframes queue-ticket-spin { to { transform: rotate(360deg); } }
+@keyframes queue-ticket-glow { 50% { box-shadow: 0 0 0 6px rgba(242, 199, 109, .12); } }
+@keyframes queue-ticket-glow-green { 50% { box-shadow: 0 0 0 8px rgba(74, 222, 128, .15); } }
+@media (prefers-reduced-motion: reduce) { .queue-ticket, .queue-ticket-live i, .queue-ticket-spinner, .queue-ticket-body { animation: none !important; } .queue-ticket-progress span { transition: none; } }
