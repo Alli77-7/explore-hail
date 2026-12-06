@@ -134,7 +134,9 @@ async function startServer(port, extraEnv, onOutput, readyPath = '/', readyStatu
     const child = spawn(process.execPath, [path.join(__dirname, '../src/server.js')], {
         env: {
             ...process.env, DB_NAME: TEST_DB, PORT: String(port), DATABASE_MODE: 'mysql', NODE_ENV: 'test', GOOGLE_MAPS_API_KEY: '', AI_API_KEY: '',
-            SMS_PROVIDER: 'console', PUSH_DRIVER: 'console', PHONE_VERIFY_IP_LIMIT: '1000', PUBLIC_SITE_URL: '', JWT_SECRET: TEST_JWT_SECRET, ...extraEnv,
+            SMS_PROVIDER: 'console', PUSH_DRIVER: 'console', PHONE_VERIFY_IP_LIMIT: '1000', PUBLIC_SITE_URL: '', JWT_SECRET: TEST_JWT_SECRET,
+            AI_SERVICE_URL: `http://127.0.0.1:${PORT + 7}`, // nothing listens there: no real AI service in tests
+            ...extraEnv,
         },
         stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -889,5 +891,88 @@ describe('Trip planner catalog', () => {
         assert.ok(blocked.length > 0, 'demo data has hotels/tours');
         assert.equal(catalog.allPlaceIds.some(id => blocked.includes(id)), false);
         catalog.restaurants.forEach(item => assert.ok(catalog.allPlaceIds.includes(String(item.id))));
+    });
+});
+
+describe('Inscription letter recognition', () => {
+    const AI_PORT = PORT + 5;
+    const LETTER_PORT = PORT + 6;
+    const http = require('node:http');
+    const prediction = {
+        is_letter: true,
+        best: { id: 'lam', arabic: 'ل', confidence: 91.5 },
+        alternatives: [{ id: 'noon', arabic: 'ن', confidence: 4.1 }, { id: 'reh', arabic: 'ر', confidence: 1.2 }],
+    };
+    let fakeAi;
+    let letterServer;
+    let received = [];
+    let aiStatus = 200;
+    const predict = (port, form) => fetch(`http://localhost:${port}/api/inscriptions/predict`, { method: 'POST', body: form })
+        .then(async response => ({ status: response.status, body: await response.json() }));
+
+    // Stands in for ai/src/app.py: records what it was sent and answers like it.
+    before(async () => {
+        fakeAi = http.createServer((req, res) => {
+            const chunks = [];
+            req.on('data', chunk => chunks.push(chunk));
+            req.on('end', () => {
+                received.push({ path: req.url, type: req.headers['content-type'], body: Buffer.concat(chunks) });
+                res.writeHead(aiStatus, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify(aiStatus === 200 ? { success: true, prediction } : { detail: 'nope' }));
+            });
+        });
+        await new Promise(resolve => fakeAi.listen(AI_PORT, resolve));
+        letterServer = await startServer(LETTER_PORT, { AI_SERVICE_URL: `http://127.0.0.1:${AI_PORT}`, INSCRIPTION_IP_LIMIT: '6' });
+    });
+    after(() => { letterServer?.kill(); fakeAi?.close(); });
+
+    test('the photo is passed to the AI service and its answer comes back', async () => {
+        received = [];
+        const result = await predict(LETTER_PORT, imageForm(pngBytes, 'image/png', 'letter.png'));
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        assert.deepEqual(result.body.prediction, prediction);
+        assert.equal(received.length, 1);
+        assert.equal(received[0].path, '/predict');
+        assert.match(received[0].type, /^multipart\/form-data/);
+        assert.ok(received[0].body.includes(pngBytes), 'the image bytes reach the AI service unchanged');
+    });
+
+    test('missing, wrong-type and too-large images are refused before the AI service', async () => {
+        received = [];
+        const empty = await predict(LETTER_PORT, new FormData());
+        assert.equal(empty.status, 400);
+        assert.equal(empty.body.code, 'IMAGE_REQUIRED');
+        const html = await predict(LETTER_PORT, imageForm(Buffer.from('<script>x</script>'), 'text/html', 'x.html'));
+        assert.equal(html.status, 400);
+        assert.equal(html.body.code, 'INVALID_IMAGE_TYPE');
+        const big = await predict(LETTER_PORT, imageForm(Buffer.alloc(5 * 1024 * 1024 + 1), 'image/png', 'big.png'));
+        assert.equal(big.status, 413);
+        assert.equal(big.body.code, 'IMAGE_TOO_LARGE');
+        assert.equal(received.length, 0, 'nothing was forwarded');
+    });
+
+    test('an image the AI service cannot read gets a short answer', async () => {
+        aiStatus = 422;
+        try {
+            const result = await predict(LETTER_PORT, imageForm(pngBytes, 'image/png', 'letter.png'));
+            assert.equal(result.status, 400);
+            assert.equal(result.body.code, 'UNREADABLE_IMAGE');
+        } finally { aiStatus = 200; }
+    });
+
+    test('an address sending too many images is stopped for a while', async () => {
+        // Five requests so far in this block (refused ones count too); the limit is 6.
+        assert.equal((await predict(LETTER_PORT, imageForm(pngBytes, 'image/png', 'a.png'))).status, 200);
+        const blocked = await predict(LETTER_PORT, imageForm(pngBytes, 'image/png', 'b.png'));
+        assert.equal(blocked.status, 429);
+        assert.equal(blocked.body.code, 'TOO_MANY_PREDICTIONS');
+        assert.ok(blocked.body.retryAfter > 0);
+    });
+
+    test('when the AI service is down the visitor is told so', async () => {
+        // The main test server points at a port where nothing listens.
+        const result = await predict(PORT, imageForm(pngBytes, 'image/png', 'letter.png'));
+        assert.equal(result.status, 503);
+        assert.equal(result.body.code, 'AI_UNAVAILABLE');
     });
 });

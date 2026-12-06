@@ -1,6 +1,11 @@
-from model import create_model
+"""Quick check that the model builds with the right number of outputs.
 
-model, device = create_model(28)
+    ai\\.venv\\Scripts\\python -m src.test_model
+"""
+from .letters import CLASSES
+from .model import create_model
+
+model, device = create_model(len(CLASSES))
 
 print("Model loaded successfully")
 print("Device:", device)

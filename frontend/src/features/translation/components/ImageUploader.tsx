@@ -4,6 +4,7 @@ import Badge from '../../../components/ui/Badge/Badge';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { useScrollReveal } from '../../../hooks/useScrollReveal';
 import { classNames } from '../../../utils/helpers';
+import { LETTER_IMAGE_TYPES } from '../../../services/inscriptions';
 
 interface ImageUploaderProps {
   imageUrl: string;
@@ -18,6 +19,8 @@ export default function ImageUploader({ imageUrl, imageName, onUpload }: ImageUp
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    // نفرّغ الاختيار، عشان لو اختار نفس الصورة مرة ثانية تنرسل من جديد
+    event.target.value = '';
     if (file) onUpload(file);
   };
 
@@ -30,7 +33,7 @@ export default function ImageUploader({ imageUrl, imageName, onUpload }: ImageUp
       onDrop={() => setDragging(false)}
     >
       {/* الـ input شفاف ويغطي المربع كامل، فأي ضغطة أو سحب صورة يفتح الاختيار */}
-      <input type="file" accept="image/*" onChange={handleChange} aria-label={t('uploadTitle')} />
+      <input type="file" accept={LETTER_IMAGE_TYPES.join(',')} onChange={handleChange} aria-label={t('uploadTitle')} />
 
       <div className="upload-icon">⌑</div>
       <Badge>{t('yourInscription')}</Badge>

@@ -1,9 +1,13 @@
-// حالة التحليل: idle = ما فيه صورة جديدة، analyzing = جاري التحليل، done = النتيجة جاهزة
-export type AnalysisStatus = 'idle' | 'analyzing' | 'done';
+import type { LetterErrorCode, LetterPrediction } from '../../services/inscriptions';
+
+// حالة التحليل: idle = ما فيه صورة مرفوعة، analyzing = جاري التحليل، done = النتيجة جاهزة، error = فشل
+export type AnalysisStatus = 'idle' | 'analyzing' | 'done' | 'error';
 
 export interface TranslationState {
   imageUrl: string;
   imageName: string;
   status: AnalysisStatus;
-  confidence: number; // نسبة الثقة التجريبية %
+  prediction: LetterPrediction | null;
+  error: LetterErrorCode | null;
+  retryAfter: number; // ثواني، لما يوصل الزائر للحد
 }

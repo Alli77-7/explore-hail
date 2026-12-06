@@ -17,6 +17,7 @@ const { issueToken, setSessionCookie, clearSessionCookie, requireAuth, requirePr
 const { registerPhoneVerification, saudiMobile } = require("./phoneVerification");
 const { createGuestAlerts, PHONE_VERIFICATION } = require("./guestAlerts");
 const { createLimiter } = require("./rateLimit");
+const { registerInscriptionRoutes } = require("./inscriptions");
 
 const app = express();
 useSessionDatabase(db);
@@ -962,6 +963,9 @@ app.patch("/api/provider/bookings/:id", requireAuth, requireProvider, requireDat
         res.status(500).json({ error: 'Failed to update booking' });
     } finally { connection?.release(); }
 });
+
+// Thamudic letter recognition (the Python AI service in ai/)
+registerInscriptionRoutes(app, { createLimiter, envNumber });
 
 // Smart trip plan (LLM)
 app.post("/api/plan", async (req, res) => {

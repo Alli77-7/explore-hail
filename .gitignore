@@ -38,7 +38,8 @@ __pycache__/
 *.pth
 *.pt
 
-# AI outputs
+# AI outputs and the generated training images (rebuild with src.build_dataset)
+ai/dataset/build/
 ai/outputs/
 
 # Web Push key pair made on first start (keep it private)

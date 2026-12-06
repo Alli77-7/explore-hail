@@ -4,8 +4,14 @@ from PIL import Image
 from torchvision import transforms
 
 
+IMAGE_SIZE = 128
+MEAN = [0.485, 0.456, 0.406]
+STD = [0.229, 0.224, 0.225]
+
+
 def preprocess_image(image):
-    image_np = np.array(image)
+    """Grey + local contrast (CLAHE): the carving matters, not the rock's colour."""
+    image_np = np.array(image.convert("RGB"))
 
     gray = cv2.cvtColor(
         image_np,
@@ -27,36 +33,29 @@ def preprocess_image(image):
     return Image.fromarray(enhanced_rgb)
 
 
+# No flips are wrong here: these scripts run in any direction and letters mirror with it,
+# and a letter can stand at any angle on the rock.
 train_transforms = transforms.Compose([
-    transforms.Resize((312, 312)),
-    transforms.RandomCrop(224, padding=4),
+    transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
     transforms.RandomAffine(
-        degrees=10,
+        degrees=180,
         translate=(0.1, 0.1),
-        scale=(0.4, 1.2),
-        shear=5
+        scale=(0.8, 1.15),
+        shear=8,
+        fill=128
     ),
     transforms.RandomHorizontalFlip(),
-    transforms.RandomVerticalFlip(),
-    transforms.RandomRotation(10),
     transforms.ColorJitter(
-        brightness=0.1,
-        contrast=0.1
+        brightness=0.25,
+        contrast=0.25
     ),
-    transforms.GaussianBlur(kernel_size=5),
     transforms.ToTensor(),
-    transforms.Normalize(
-        [0.485, 0.456, 0.406],
-        [0.229, 0.224, 0.225]
-    )
+    transforms.Normalize(MEAN, STD)
 ])
 
 
 eval_transforms = transforms.Compose([
-    transforms.Resize((224, 224)),
+    transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
     transforms.ToTensor(),
-    transforms.Normalize(
-        [0.485, 0.456, 0.406],
-        [0.229, 0.224, 0.225]
-    )
+    transforms.Normalize(MEAN, STD)
 ])

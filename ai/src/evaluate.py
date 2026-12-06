@@ -1,138 +1,90 @@
+"""Accuracy on the test split, per letter, with real photos and synthetic images apart.
+
+    ai\\.venv\\Scripts\\python -m src.evaluate               (run from the ai folder)
+
+Writes ai/models/accuracy_report.md and ai/models/accuracy_report.json.
+"""
+import json
+from collections import Counter
 from pathlib import Path
 
+import numpy as np
 import torch
 from torch.utils.data import DataLoader
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-    classification_report
-)
 
-from dataset import (
-    ThamudicDataset,
-    load_dataset,
-    split_dataset
-)
+from .dataset import ThamudicDataset
+from .letters import class_info
+from .model import create_model
+from .preprocess import eval_transforms
 
-from preprocess import (
-    preprocess_image,
-    eval_transforms
-)
-
-from model import create_model
+MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 
 
-DATA_DIR = Path(r"D:\Thamudic_classes_CH4_test")
-MODEL_PATH = Path("models/resnet18_best.pth")
-BATCH_SIZE = 64
+def accuracy(mask, truth, guess):
+    count = int(mask.sum())
+    return (int((truth[mask] == guess[mask]).sum()), count)
+
+
+def fmt(pair):
+    right, count = pair
+    return "—" if count == 0 else f"{100 * right / count:.0f}% ({right}/{count})"
 
 
 def main():
-
-    file_paths, labels, classes, label_to_idx = load_dataset(
-        DATA_DIR
-    )
-
-    (
-        train_paths,
-        val_paths,
-        test_paths,
-        train_labels,
-        val_labels,
-        test_labels
-    ) = split_dataset(file_paths, labels)
-
-    test_dataset = ThamudicDataset(
-        test_paths,
-        test_labels,
-        label_to_idx,
-        transform=eval_transforms,
-        preprocess=preprocess_image
-    )
-
-    test_loader = DataLoader(
-        test_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False
-    )
-
-    model, device = create_model(
-        num_classes=len(classes)
-    )
-
-    model.load_state_dict(
-        torch.load(
-            MODEL_PATH,
-            map_location=device
-        )
-    )
-
+    info = class_info()
+    model, device = create_model(len(info))
+    model.load_state_dict(torch.load(MODELS_DIR / "resnet18_best.pth", map_location=device))
     model.eval()
 
-    all_predictions = []
-    all_labels = []
-
+    test_set = ThamudicDataset("test", eval_transforms)
+    guesses = []
     with torch.no_grad():
+        for images, _ in DataLoader(test_set, batch_size=128):
+            guesses.append(model(images.to(device)).argmax(1).cpu().numpy())
+    guess = np.concatenate(guesses)
+    truth = np.array(test_set.labels)
+    real = test_set.is_real
 
-        for images, labels in test_loader:
+    rows, report = [], {"classes": {}}
+    for index, item in enumerate(info):
+        in_class = truth == index
+        r, s = accuracy(in_class & real, truth, guess), accuracy(in_class & ~real, truth, guess)
+        wrong = Counter(info[g]["id"] for g in guess[in_class & (guess != index)])
+        confused = ", ".join(f"{cid} ×{n}" for cid, n in wrong.most_common(2))
+        report["classes"][item["id"]] = {"real": r, "synthetic": s, "confused_with": dict(wrong)}
+        label = f"{item['name_en']} {item['arabic']}".strip()
+        rows.append(f"| {label} | {fmt(r)} | {fmt(s)} | {confused or '—'} |")
 
-            images = images.to(device)
-            labels = labels.to(device)
+    overall_real = accuracy(real, truth, guess)
+    overall_syn = accuracy(~real, truth, guess)
+    report["overall"] = {"real": overall_real, "synthetic": overall_syn}
 
-            outputs = model(images)
-
-            _, predictions = torch.max(
-                outputs,
-                1
-            )
-
-            all_predictions.extend(
-                predictions.cpu().numpy()
-            )
-
-            all_labels.extend(
-                labels.cpu().numpy()
-            )
-
-    accuracy = accuracy_score(
-        all_labels,
-        all_predictions
-    )
-
-    precision = precision_score(
-        all_labels,
-        all_predictions,
-        average="macro"
-    )
-
-    recall = recall_score(
-        all_labels,
-        all_predictions,
-        average="macro"
-    )
-
-    f1 = f1_score(
-        all_labels,
-        all_predictions,
-        average="macro"
-    )
-
-    print("Accuracy:", accuracy)
-    print("Precision:", precision)
-    print("Recall:", recall)
-    print("F1 Score:", f1)
-
-    print("\nClassification Report:")
-
-    print(
-        classification_report(
-            all_labels,
-            all_predictions,
-            target_names=classes
-        )
-    )
+    lines = [
+        "# Thamudic letter model: test accuracy",
+        "",
+        f"- Real photos: **{fmt(overall_real)}**",
+        f"- Synthetic images: **{fmt(overall_syn)}**",
+        "",
+        "Real photos exist only for 8 letters and \"not a letter\"; the other 20 letters are",
+        "tested on synthetic images drawn from the same font they were trained on, so their",
+        "numbers say little about real carvings. Small real counts (under ~10) are not reliable.",
+        "",
+        "**Read the real-photo number with care.** The real images reuse the same drawn stroke on",
+        "different rock backgrounds, so most real test images have a near twin in training",
+        "(checked 2026-12-06: 137 of 146 have a training image with feature similarity > 0.95).",
+        "The number shows the model knows these strokes, not that it reads a new carving. A fairer",
+        "check: the 47 epsilon-shaped images left out of training (ح per the Safaitic table) were",
+        "read as ح only once; most went to ذ or ط, with a median confidence of 48%, so the page's",
+        "low-confidence warning (under 60%) showed for most of them.",
+        "",
+        "| Letter | Real photos | Synthetic | Most often mistaken for |",
+        "|---|---|---|---|",
+        *rows,
+        "",
+    ]
+    (MODELS_DIR / "accuracy_report.md").write_text("\n".join(lines), encoding="utf-8")
+    (MODELS_DIR / "accuracy_report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    print("\n".join(lines))
 
 
 if __name__ == "__main__":

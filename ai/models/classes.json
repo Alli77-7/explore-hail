@@ -1,0 +1,276 @@
+{
+ "image_size": 128,
+ "mean": [
+  0.485,
+  0.456,
+  0.406
+ ],
+ "std": [
+  0.229,
+  0.224,
+  0.225
+ ],
+ "classes": [
+  {
+   "id": "heh",
+   "glyph": "𐪀",
+   "codepoint": "U+10A80",
+   "arabic": "ه",
+   "translit": "h",
+   "name_en": "Heh",
+   "name_ar": "هاء"
+  },
+  {
+   "id": "lam",
+   "glyph": "𐪁",
+   "codepoint": "U+10A81",
+   "arabic": "ل",
+   "translit": "l",
+   "name_en": "Lam",
+   "name_ar": "لام"
+  },
+  {
+   "id": "hah",
+   "glyph": "𐪂",
+   "codepoint": "U+10A82",
+   "arabic": "ح",
+   "translit": "ḥ",
+   "name_en": "Hah",
+   "name_ar": "حاء"
+  },
+  {
+   "id": "meem",
+   "glyph": "𐪃",
+   "codepoint": "U+10A83",
+   "arabic": "م",
+   "translit": "m",
+   "name_en": "Meem",
+   "name_ar": "ميم"
+  },
+  {
+   "id": "qaf",
+   "glyph": "𐪄",
+   "codepoint": "U+10A84",
+   "arabic": "ق",
+   "translit": "q",
+   "name_en": "Qaf",
+   "name_ar": "قاف"
+  },
+  {
+   "id": "waw",
+   "glyph": "𐪅",
+   "codepoint": "U+10A85",
+   "arabic": "و",
+   "translit": "w",
+   "name_en": "Waw",
+   "name_ar": "واو"
+  },
+  {
+   "id": "shin",
+   "glyph": "𐪆",
+   "codepoint": "U+10A86",
+   "arabic": "ش",
+   "translit": "s²",
+   "name_en": "Shin",
+   "name_ar": "شين"
+  },
+  {
+   "id": "reh",
+   "glyph": "𐪇",
+   "codepoint": "U+10A87",
+   "arabic": "ر",
+   "translit": "r",
+   "name_en": "Reh",
+   "name_ar": "راء"
+  },
+  {
+   "id": "beh",
+   "glyph": "𐪈",
+   "codepoint": "U+10A88",
+   "arabic": "ب",
+   "translit": "b",
+   "name_en": "Beh",
+   "name_ar": "باء"
+  },
+  {
+   "id": "teh",
+   "glyph": "𐪉",
+   "codepoint": "U+10A89",
+   "arabic": "ت",
+   "translit": "t",
+   "name_en": "Teh",
+   "name_ar": "تاء"
+  },
+  {
+   "id": "sin",
+   "glyph": "𐪊",
+   "codepoint": "U+10A8A",
+   "arabic": "س",
+   "translit": "s¹",
+   "name_en": "Sin",
+   "name_ar": "سين"
+  },
+  {
+   "id": "kaf",
+   "glyph": "𐪋",
+   "codepoint": "U+10A8B",
+   "arabic": "ك",
+   "translit": "k",
+   "name_en": "Kaf",
+   "name_ar": "كاف"
+  },
+  {
+   "id": "noon",
+   "glyph": "𐪌",
+   "codepoint": "U+10A8C",
+   "arabic": "ن",
+   "translit": "n",
+   "name_en": "Noon",
+   "name_ar": "نون"
+  },
+  {
+   "id": "khah",
+   "glyph": "𐪍",
+   "codepoint": "U+10A8D",
+   "arabic": "خ",
+   "translit": "ḫ",
+   "name_en": "Khah",
+   "name_ar": "خاء"
+  },
+  {
+   "id": "sad",
+   "glyph": "𐪎",
+   "codepoint": "U+10A8E",
+   "arabic": "ص",
+   "translit": "ṣ",
+   "name_en": "Sad",
+   "name_ar": "صاد"
+  },
+  {
+   "id": "feh",
+   "glyph": "𐪐",
+   "codepoint": "U+10A90",
+   "arabic": "ف",
+   "translit": "f",
+   "name_en": "Feh",
+   "name_ar": "فاء"
+  },
+  {
+   "id": "alef",
+   "glyph": "𐪑",
+   "codepoint": "U+10A91",
+   "arabic": "ا",
+   "translit": "ʾ",
+   "name_en": "Alef",
+   "name_ar": "ألف"
+  },
+  {
+   "id": "ain",
+   "glyph": "𐪒",
+   "codepoint": "U+10A92",
+   "arabic": "ع",
+   "translit": "ʿ",
+   "name_en": "Ain",
+   "name_ar": "عين"
+  },
+  {
+   "id": "dad",
+   "glyph": "𐪓",
+   "codepoint": "U+10A93",
+   "arabic": "ض",
+   "translit": "ḍ",
+   "name_en": "Dad",
+   "name_ar": "ضاد"
+  },
+  {
+   "id": "geem",
+   "glyph": "𐪔",
+   "codepoint": "U+10A94",
+   "arabic": "ج",
+   "translit": "g",
+   "name_en": "Geem",
+   "name_ar": "جيم"
+  },
+  {
+   "id": "dal",
+   "glyph": "𐪕",
+   "codepoint": "U+10A95",
+   "arabic": "د",
+   "translit": "d",
+   "name_en": "Dal",
+   "name_ar": "دال"
+  },
+  {
+   "id": "ghain",
+   "glyph": "𐪖",
+   "codepoint": "U+10A96",
+   "arabic": "غ",
+   "translit": "ġ",
+   "name_en": "Ghain",
+   "name_ar": "غين"
+  },
+  {
+   "id": "tah",
+   "glyph": "𐪗",
+   "codepoint": "U+10A97",
+   "arabic": "ط",
+   "translit": "ṭ",
+   "name_en": "Tah",
+   "name_ar": "طاء"
+  },
+  {
+   "id": "zain",
+   "glyph": "𐪘",
+   "codepoint": "U+10A98",
+   "arabic": "ز",
+   "translit": "z",
+   "name_en": "Zain",
+   "name_ar": "زاي"
+  },
+  {
+   "id": "thal",
+   "glyph": "𐪙",
+   "codepoint": "U+10A99",
+   "arabic": "ذ",
+   "translit": "ḏ",
+   "name_en": "Thal",
+   "name_ar": "ذال"
+  },
+  {
+   "id": "yeh",
+   "glyph": "𐪚",
+   "codepoint": "U+10A9A",
+   "arabic": "ي",
+   "translit": "y",
+   "name_en": "Yeh",
+   "name_ar": "ياء"
+  },
+  {
+   "id": "theh",
+   "glyph": "𐪛",
+   "codepoint": "U+10A9B",
+   "arabic": "ث",
+   "translit": "ṯ",
+   "name_en": "Theh",
+   "name_ar": "ثاء"
+  },
+  {
+   "id": "zah",
+   "glyph": "𐪜",
+   "codepoint": "U+10A9C",
+   "arabic": "ظ",
+   "translit": "ẓ",
+   "name_en": "Zah",
+   "name_ar": "ظاء"
+  },
+  {
+   "id": "none",
+   "glyph": "",
+   "codepoint": "",
+   "arabic": "",
+   "translit": "",
+   "name_en": "Not a letter",
+   "name_ar": "ليس حرفاً"
+  }
+ ]
+}
