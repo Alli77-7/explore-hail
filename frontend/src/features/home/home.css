@@ -89,13 +89,6 @@
   color: var(--color-text-on-dark);
 }
 
-/* الشعار الأفقي الأبيض فوق عنوان الصفحة الرئيسية */
-.hero-logo {
-  height: clamp(54px, 7vw, 78px);
-  margin-bottom: 26px;
-  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.35));
-}
-
 .hero-badge {
   display: inline-flex;
   margin-bottom: 22px;

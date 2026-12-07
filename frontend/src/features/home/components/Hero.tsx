@@ -4,7 +4,6 @@
 import Button from '../../../components/ui/Button/Button';
 import { useLanguage } from '../../../hooks/useLanguage';
 import heroImage from '../../../assets/images/branding/hail-hero.jpg';
-import { BrandLockup } from '../../../components/ui/BrandMark/BrandMark';
 
 interface HeroProps {
   videoSrc?: string;
@@ -22,7 +21,6 @@ export default function Hero({ videoSrc }: HeroProps) {
       )}
 
       <div className="hero-content">
-        <BrandLockup className="hero-logo" label={t('brand')} />
         <span className="hero-badge">{t('heroBadge')}</span>
         <h1>{t('heroTitle')}</h1>
         <p>{t('heroText')}</p>
