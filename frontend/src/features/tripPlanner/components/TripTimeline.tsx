@@ -14,6 +14,8 @@ interface TripTimelineProps {
 export default function TripTimeline({ plan, note }: TripTimelineProps) {
   const { t, pick } = useLanguage();
   const [selected, setSelected] = useState(0);
+  // A photo that fails to load shows the stop's icon instead of a broken picture.
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
   const current = Math.min(selected, plan.length - 1);
   const day = plan[current];
 
@@ -58,8 +60,14 @@ export default function TripTimeline({ plan, note }: TripTimelineProps) {
                 </div>
 
                 <div className="stop-card">
-                  {activity.image ? (
-                    <img src={activity.image} alt="" loading="lazy" className="stop-image" />
+                  {activity.image && !failedImages.has(activity.image) ? (
+                    <img
+                      src={activity.image}
+                      alt=""
+                      loading="lazy"
+                      className="stop-image"
+                      onError={() => setFailedImages(previous => new Set(previous).add(activity.image!))}
+                    />
                   ) : (
                     <span className={`stop-image stop-image-${activity.kind}`} aria-hidden="true">
                       <StopIcon kind={activity.kind} />

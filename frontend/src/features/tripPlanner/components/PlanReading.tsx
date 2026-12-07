@@ -5,6 +5,7 @@ import { useLanguage } from '../../../hooks/useLanguage';
 import { interestOptions, paceLabels } from '../planner.data';
 import type { PlanInsight, SmartPlan } from '../planner.types';
 import { daysPhrase } from '../../../utils/queueText';
+import PlaceImage from '../../../components/ui/PlaceImage/PlaceImage';
 
 // نوحّد الحروف عشان "انا" تطابق "أنا" و "٢٠" تطابق "20"
 // كل حرف يتبدل بحرف واحد، فالمواقع تبقى نفسها في النص الأصلي
@@ -89,7 +90,7 @@ export default function PlanReading({ plan }: { plan: SmartPlan }) {
 
         {stay && (
           <div className="reading-stay">
-            <img src={stay.image} alt="" loading="lazy" />
+            <PlaceImage src={stay.image} alt="" loading="lazy" />
             <div>
               <span>{t('stayTitle')}</span>
               <h3>{pick(stay.title, stay.titleAr)}</h3>

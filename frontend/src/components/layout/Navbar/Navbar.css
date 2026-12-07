@@ -145,17 +145,6 @@
   stroke-width: 1.8;
 }
 
-.navbar .lang-switcher {
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(12px);
-}
-
-.navbar .lang-switcher button {
-  padding: 7px 10px;
-  font-size: 11px;
-}
-
 .navbar .theme-toggle {
   width: 36px;
   height: 36px;
@@ -535,7 +524,7 @@
   padding: 18px;
   overflow-y: auto;
   color: #fff;
-  background: rgba(10, 15, 19, 0.94);
+  background: #0e1319;
   border: 1px solid var(--nav-line);
   border-radius: 16px;
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.48);
@@ -661,10 +650,6 @@
     padding-inline: 10px;
     font-size: 12px;
   }
-
-  .navbar .lang-switcher button {
-    padding-inline: 8px;
-  }
 }
 
 /* Just above the phone menu the full links are tight: shrink them so the brand stays on one line. */
@@ -712,13 +697,9 @@
   }
 
   .navbar .lang-switcher {
-    gap: 2px;
-    padding: 3px;
-  }
-
-  .navbar .lang-switcher button {
-    padding: 6px 7px;
-    font-size: 9px;
+    height: 32px;
+    padding-inline: 10px;
+    font-size: 11px;
   }
 
   .navbar .theme-toggle {
@@ -766,13 +747,7 @@
 @media (max-width: 380px) {
   .mobile-navigation section > div {
     grid-template-columns: 1fr;
-  }
-
-  /* Small phones: only the other language is offered (the current one is already on screen). */
-  .navbar .lang-switcher button.active {
-    display: none;
-  }
-}
+  }}
 
 @media (max-width: 340px) {
   .navbar {

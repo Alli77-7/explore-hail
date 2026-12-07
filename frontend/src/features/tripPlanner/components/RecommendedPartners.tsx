@@ -6,6 +6,7 @@ import { useScrollReveal } from '../../../hooks/useScrollReveal';
 import { recommendedPartnerIds } from '../planner.data';
 import { getServices } from '../../../services/services';
 import type { Service } from '../../booking/booking.types';
+import PlaceImage from '../../../components/ui/PlaceImage/PlaceImage';
 
 export default function RecommendedPartners() {
   const { t, pick } = useLanguage();
@@ -25,7 +26,7 @@ export default function RecommendedPartners() {
       <div className="partner-list">
         {recommendedPartners.map(partner => (
           <Link key={partner.id} to={`/booking?service=${encodeURIComponent(partner.id)}`} className="partner-item">
-            <img src={partner.image} alt="" loading="lazy" />
+            <PlaceImage src={partner.image} alt="" loading="lazy" />
             <div>
               <h3>{pick(partner.name, partner.nameAr)}</h3>
               <span>{pick(partner.typeLabel, partner.typeLabelAr)}</span>
