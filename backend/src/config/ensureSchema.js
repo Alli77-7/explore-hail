@@ -45,6 +45,12 @@ async function ensureSchema(pool) {
     if (!(await hasColumn(db, 'phone_verifications', 'id'))) {
         await run(PHONE_VERIFICATIONS_TABLE, 'added phone_verifications table');
     }
+    if (!(await hasColumn(db, 'activity_log', 'id'))) {
+        await run(ACTIVITY_LOG_TABLE, 'added activity_log table');
+    }
+    if (!(await hasColumn(db, 'ai_usage', 'id'))) {
+        await run(AI_USAGE_TABLE, 'added ai_usage table');
+    }
 }
 
 const PHONE_VERIFICATIONS_TABLE = `CREATE TABLE IF NOT EXISTS phone_verifications (
@@ -67,6 +73,28 @@ const PUSH_SUBSCRIPTIONS_TABLE = `CREATE TABLE IF NOT EXISTS push_subscriptions 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_push_subscriptions_booking (booking_id),
     FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+)`;
+
+// Platform activity log: who did what and when (written by activityLog.js).
+const ACTIVITY_LOG_TABLE = `CREATE TABLE IF NOT EXISTS activity_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    actor VARCHAR(80) NULL,
+    actor_role VARCHAR(20) NULL,
+    action VARCHAR(40) NOT NULL,
+    target VARCHAR(200) NULL,
+    target_ar VARCHAR(200) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+)`;
+
+// How often the AI features are used and fail (written by aiStats.js). No visitor input is stored.
+const AI_USAGE_TABLE = `CREATE TABLE IF NOT EXISTS ai_usage (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    service VARCHAR(20) NOT NULL,
+    ok TINYINT(1) NOT NULL,
+    reason VARCHAR(20) NULL,
+    duration_ms INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ai_usage_service (service, id)
 )`;
 
 module.exports = { ensureSchema };

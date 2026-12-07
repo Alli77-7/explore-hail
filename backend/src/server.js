@@ -18,6 +18,10 @@ const { registerPhoneVerification, saudiMobile } = require("./phoneVerification"
 const { createGuestAlerts, PHONE_VERIFICATION } = require("./guestAlerts");
 const { createLimiter } = require("./rateLimit");
 const { registerInscriptionRoutes } = require("./inscriptions");
+const { registerAdminAccountRoutes } = require("./adminAccounts");
+const { registerAdminAttractionRoutes } = require("./adminAttractions");
+const { recordActivity, registerActivityRoute } = require("./activityLog");
+const { recordAiUse, registerAiStatsRoute } = require("./aiStats");
 
 const app = express();
 useSessionDatabase(db);
@@ -167,6 +171,8 @@ app.use((req, res, next) => {
     res.status(403).json({ error: 'Request blocked' });
 });
 app.use(express.json({ limit: '100kb' }));
+// Writes the platform activity log after successful actions; must come before the routes it watches.
+app.use(recordActivity(db));
 
 function requireDatabase(req, res, next) {
     if (!db) return res.status(503).json({ error: 'This feature requires MySQL. Configure DATABASE_MODE=mysql in backend/.env.' });
@@ -964,6 +970,18 @@ app.patch("/api/provider/bookings/:id", requireAuth, requireProvider, requireDat
     } finally { connection?.release(); }
 });
 
+// Admin accounts: list, add, change my password, delete (adminAccounts.js)
+registerAdminAccountRoutes(app, { db, requireDatabase, createLimiter, usernamePattern: USERNAME_PATTERN });
+
+// Admin: add, edit and delete tourist attractions (adminAttractions.js)
+registerAdminAttractionRoutes(app, { db, requireDatabase });
+
+// Admin: the latest platform activity (activityLog.js)
+registerActivityRoute(app, { db, requireDatabase });
+
+// Admin: whether the AI features work and how often they are used (aiStats.js)
+registerAiStatsRoute(app, { db, requireDatabase });
+
 // Thamudic letter recognition (the Python AI service in ai/)
 registerInscriptionRoutes(app, { createLimiter, envNumber });
 
@@ -985,11 +1003,14 @@ app.post("/api/plan", async (req, res) => {
     }
 
     planRequests.record(req.ip);
+    const startedAt = Date.now();
     try {
         const plan = await generatePlan(preferences, db);
+        await recordAiUse(db, 'planner', startedAt);
         res.json(plan);
     } catch (err) {
         console.error("Failed to generate plan:", err.message);
+        await recordAiUse(db, 'planner', startedAt, err);
 
         res.status(502).json({
             error: "Failed to generate plan"

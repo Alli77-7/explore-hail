@@ -49,6 +49,7 @@ backend/.vapid.json
 
 # Images uploaded through the admin dashboard (and by the API tests) are data, not code
 backend/uploads/services/provider-*
+backend/uploads/attractions-img/attraction-*
 
 # Local Claude Code settings
 .claude/

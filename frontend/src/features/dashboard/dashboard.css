@@ -148,7 +148,7 @@
   .dashboard-panel { padding: 18px; }
   .admin-notice { bottom: 96px; } /* clear the round scroll-to-top button */
   .admin-tabs, .admin-form-grid { grid-template-columns: 1fr; }
-  .admin-list-heading { display: grid; }
+  .admin-list-heading { display: grid; grid-template-columns: minmax(0, 1fr); }
   .admin-search { max-width: none; }
   .admin-provider-row { grid-template-columns: auto 1fr; }
   .admin-provider-actions { grid-column: 1 / -1; }
@@ -158,3 +158,93 @@
 @media (max-width: 420px) { .dashboard-grid { grid-template-columns: 1fr; } }
 .admin-badge.is-google { background: rgba(26, 115, 232, .1); color: #1a5fc8; }
 [data-theme='dark'] .admin-badge.is-google { color: #8ab4f8; }
+
+/* شريط تبويبات لوحة الأدمن: بنفس ألوان الناف بار الأصلي (components/layout/Navbar/Navbar.css) لكن أصغر لأنه ثانوي */
+.dashboard-page.page-container { padding-top: calc(var(--navbar-height) + 10px); }
+.admin-nav { width: fit-content; max-width: calc(100% - 32px); margin: 0 auto 30px; display: flex; align-items: center; gap: 8px; padding: 4px; color: #fff; background: rgba(10, 15, 19, .72); border: 1px solid rgba(255, 255, 255, .09); border-radius: var(--radius-pill); box-shadow: 0 8px 22px rgba(0, 0, 0, .18); backdrop-filter: blur(20px) saturate(135%); }
+.admin-nav-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-width: 0; }
+.admin-nav-links a { padding: 5px 12px; border-radius: var(--radius-pill); color: rgba(255, 255, 255, .82); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: color .25s ease, background .25s ease; }
+.admin-nav-links a:hover { color: #fff; background: rgba(255, 255, 255, .09); }
+.admin-nav-links a.is-active { color: var(--color-on-gold); background: var(--gradient-gold); }
+.admin-nav-signout { padding: 4px 12px; border: 1px solid rgba(242, 199, 109, .32); border-radius: var(--radius-pill); color: var(--color-gold-light); background: rgba(215, 166, 66, .1); font: inherit; font-size: 11px; font-weight: 800; white-space: nowrap; cursor: pointer; transition: color .25s ease, background .25s ease, border-color .25s ease; }
+.admin-nav-signout:hover { color: #fff; border-color: rgba(242, 199, 109, .65); background: rgba(215, 166, 66, .2); }
+/* على الشاشات الضيقة تلتف التبويبات على أكثر من سطر وينزل زر الخروج تحتها */
+@media (max-width: 800px) {
+  .admin-nav { flex-direction: column; gap: 6px; padding: 6px; border-radius: 18px; }
+}
+
+/* حسابات الإدارة */
+.admin-account-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 10px; border-top: 1px solid var(--color-line); }
+/* الكرتان (إضافة مدير / تغيير كلمة المرور) بنفس الارتفاع، وزرّاهما بنفس الحجم وعلى نفس السطر */
+.admin-account-forms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.admin-account-forms > section { display: flex; flex-direction: column; }
+.admin-account-forms h2 { margin-bottom: 18px; }
+.admin-account-forms form { display: flex; flex-direction: column; flex: 1; }
+.admin-account-forms .admin-form-footer { align-items: center; margin-top: auto; }
+.admin-account-forms .admin-form-footer .btn { min-width: 200px; }
+.admin-show-passwords { display: flex; align-items: center; gap: 8px; margin-inline-end: auto; font-size: .85rem; font-weight: 700; color: var(--color-text-soft); cursor: pointer; }
+@media (max-width: 800px) { .admin-account-forms { grid-template-columns: 1fr; gap: 0; } }
+@media (max-width: 500px) {
+  .admin-account-forms .admin-form-footer { flex-wrap: wrap; }
+  .admin-account-forms .admin-form-footer .btn { flex: 1 0 100%; }
+}
+
+/* نموذج المعالم: عمود الصورة يمتد بنفس ارتفاع الحقول حتى يبقى الطرفان متساويين */
+.admin-attraction-form { align-items: stretch; }
+.admin-attraction-form .image-picker { grid-template-rows: auto 1fr auto; }
+.admin-attraction-form .image-picker-zone { aspect-ratio: auto; min-height: 220px; }
+.admin-attraction-form .image-picker-zone img { position: absolute; inset: 0; }
+.admin-attraction-form .admin-form-grid { align-content: start; }
+.admin-field textarea.admin-textarea { height: 120px; padding-block: 12px; resize: none; line-height: 1.7; }
+/* عند الضغط على «تعديل» يقف النموذج تحت الناف بار وليس خلفه */
+.admin-editor { scroll-margin-top: calc(var(--navbar-height) + 12px); }
+
+/* الحجوزات */
+.admin-top { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+.admin-top li { display: grid; grid-template-columns: minmax(0, 220px) 1fr 40px; align-items: center; gap: 14px; font-weight: 700; font-size: .9rem; }
+.admin-top-bar { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-muted); }
+.admin-top-bar i { display: block; height: 100%; border-radius: inherit; background: var(--gradient-gold); }
+.admin-top strong { text-align: end; }
+
+.admin-booking-filters { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.admin-booking-filters .admin-chips { margin-bottom: 0; }
+.admin-booking-filters select { max-width: 260px; height: 44px; }
+/* أعمدة ثابتة العرض حتى تتحاذى الحالة وزر الإلغاء في كل الصفوف، حتى الصف الذي بلا زر */
+.admin-booking-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 120px 110px; align-items: center; gap: 16px; padding: 14px 10px; border-top: 1px solid var(--color-line); }
+.admin-booking-number { font-weight: 900; color: var(--color-text-soft); direction: ltr; text-align: center; }
+.admin-booking-notes { margin: 6px 0 0; font-size: .82rem; color: var(--color-text-soft); overflow-wrap: anywhere; }
+.admin-booking-action { display: flex; justify-content: flex-end; }
+.admin-booking-action .btn { width: 100%; }
+.admin-status { justify-self: stretch; padding: 5px 8px; border-radius: var(--radius-pill); font-size: .75rem; font-weight: 800; text-align: center; white-space: nowrap; }
+.admin-status.is-pending { background: rgba(215, 166, 66, .16); color: var(--color-gold-deep); }
+.admin-status.is-confirmed { background: rgba(20, 132, 68, .12); color: var(--color-green); }
+.admin-status.is-completed { background: var(--color-muted); color: var(--color-text-soft); }
+.admin-status.is-cancelled, .admin-status.is-rejected { background: rgba(180, 35, 24, .09); color: var(--color-red); }
+[data-theme='dark'] .admin-status.is-pending { color: var(--color-gold-light); }
+[data-theme='dark'] .admin-status.is-confirmed { color: #6ee7a1; }
+[data-theme='dark'] .admin-status.is-cancelled, [data-theme='dark'] .admin-status.is-rejected { color: #fda29b; }
+.admin-more { display: block; margin: 16px auto 0; }
+
+@media (max-width: 700px) {
+  .admin-top li { grid-template-columns: minmax(0, 1fr) 60px 28px; }
+  .admin-booking-filters { display: grid; }
+  .admin-booking-filters select { max-width: none; }
+  /* التفاصيل تأخذ العرض كله، والحالة وزر الإلغاء في سطر تحتها */
+  .admin-booking-row { grid-template-columns: 40px minmax(0, 1fr) 100px; gap: 10px; }
+  .admin-booking-number { align-self: start; }
+  .admin-booking-row .admin-provider-info { grid-column: 2 / -1; }
+  .admin-status { grid-column: 2; justify-self: start; min-width: 110px; }
+}
+
+/* سجل المنصة: عمود الوقت وعمود المستخدم بعرض ثابت حتى تتحاذى الصفوف */
+.admin-log-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 170px; align-items: center; gap: 16px; padding: 12px 10px; border-top: 1px solid var(--color-line); }
+.admin-log-row time { font-size: .8rem; font-weight: 700; color: var(--color-text-soft); text-align: center; }
+.admin-log-row strong { font-size: .95rem; }
+.admin-log-row strong.is-danger { color: var(--color-red); }
+[data-theme='dark'] .admin-log-row strong.is-danger { color: #fda29b; }
+.admin-log-actor { display: grid; gap: 2px; justify-items: end; font-weight: 800; font-size: .85rem; overflow-wrap: anywhere; }
+.admin-log-actor small { color: var(--color-text-soft); font-weight: 700; }
+@media (max-width: 700px) {
+  .admin-log-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .admin-log-row time { grid-column: 1 / -1; text-align: start; justify-self: start; }
+}

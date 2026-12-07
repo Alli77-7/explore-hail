@@ -304,6 +304,124 @@ describe('Admin: establishments and accounts', () => {
     });
 });
 
+describe('Admin: admin accounts', () => {
+    const second = { username: 'second-admin', password: 'second-admin-password' };
+    const list = async (token) => (await api('GET', '/api/admin/accounts', { token })).body;
+
+    test('only an admin can see or add admin accounts', async () => {
+        assert.equal((await api('GET', '/api/admin/accounts')).status, 401);
+        assert.equal((await api('POST', '/api/admin/accounts', { body: second })).status, 401);
+    });
+
+    test('adds an admin who can sign in, without exposing passwords', async () => {
+        assert.equal((await api('POST', '/api/admin/accounts', { token: adminToken, body: { username: 'ab', password: 'long-enough-password' } })).status, 400);
+        assert.equal((await api('POST', '/api/admin/accounts', { token: adminToken, body: { username: 'short-pass', password: '123' } })).status, 400);
+        const created = await api('POST', '/api/admin/accounts', { token: adminToken, body: { ...second, fullName: 'Second Admin' } });
+        assert.equal(created.status, 201, created.text);
+        const again = await api('POST', '/api/admin/accounts', { token: adminToken, body: second });
+        assert.equal(again.status, 409);
+        assert.equal((await login(second.username, second.password)).body.user.role, 'admin');
+        const rows = await list(adminToken);
+        assert.equal(rows.find(row => row.username === ADMIN.username).isMe, true);
+        assert.equal(rows.find(row => row.username === second.username).isMe, false);
+        assert.ok(!JSON.stringify(rows).includes('$2'), 'no password hashes');
+    });
+
+    test('changing my password needs the current one and keeps me signed in', async () => {
+        const token = (await login(second.username, second.password)).body.token;
+        const wrong = await api('PATCH', '/api/admin/accounts/me/password', { token, body: { currentPassword: 'not-my-password', newPassword: 'brand-new-password' } });
+        assert.equal(wrong.status, 400);
+        assert.equal(wrong.body.code, 'WRONG_PASSWORD');
+        const response = await fetch(`${BASE}/api/admin/accounts/me/password`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Cookie: `eh_session=${token}` },
+            body: JSON.stringify({ currentPassword: second.password, newPassword: 'brand-new-password' }),
+        });
+        assert.equal(response.status, 200);
+        const fresh = response.headers.getSetCookie().filter(item => item.startsWith('eh_session=')).at(-1).split(';')[0].slice('eh_session='.length);
+        assert.equal((await api('GET', '/api/admin/accounts', { token: fresh })).status, 200, 'new session works');
+        assert.equal((await api('GET', '/api/admin/accounts', { token })).status, 401, 'old session ended');
+        assert.equal((await login(second.username, second.password)).status, 401);
+        second.password = 'brand-new-password';
+        assert.equal((await login(second.username, second.password)).status, 200);
+    });
+
+    test('an admin cannot delete themselves; a deleted admin loses access at once', async () => {
+        const rows = await list(adminToken);
+        const me = rows.find(row => row.isMe);
+        const other = rows.find(row => row.username === second.username);
+        const self = await api('DELETE', `/api/admin/accounts/${me.id}`, { token: adminToken });
+        assert.equal(self.status, 400);
+        assert.equal(self.body.code, 'CANNOT_DELETE_SELF');
+        const token = (await login(second.username, second.password)).body.token;
+        assert.equal((await api('DELETE', `/api/admin/accounts/${other.id}`, { token: adminToken })).status, 200);
+        assert.equal((await api('GET', '/api/admin/accounts', { token })).status, 401);
+        assert.equal((await api('DELETE', `/api/admin/accounts/${other.id}`, { token: adminToken })).status, 404);
+    });
+});
+
+describe('Admin: attractions', () => {
+    const attractionsDir = path.join(__dirname, '../uploads/attractions-img');
+    const place = {
+        name: 'Test Rock', nameAr: 'صخرة الاختبار', description: 'A test place.', descriptionAr: 'مكان للاختبار.',
+        category: 'historical', price: '25', rating: '4.5', googleMapsUrl: 'https://maps.app.goo.gl/abc123',
+    };
+    const find = async (id) => (await api('GET', '/api/attractions')).body.find(item => item.id === id);
+    const fileOf = (imageUrl) => path.join(attractionsDir, path.basename(imageUrl));
+    let id;
+
+    test('only an admin can change attractions', async () => {
+        assert.equal((await api('POST', '/api/admin/attractions', { body: place })).status, 401);
+        assert.equal((await api('DELETE', '/api/admin/attractions/1')).status, 401);
+    });
+
+    test('refuses missing names and wrong values', async () => {
+        for (const wrong of [{ name: '' }, { descriptionAr: ' ' }, { category: 'museum' }, { price: '-1' }, { rating: '6' }, { googleMapsUrl: 'https://example.com/map' }]) {
+            const result = await api('POST', '/api/admin/attractions', { token: adminToken, body: { ...place, ...wrong } });
+            assert.equal(result.status, 400, `${JSON.stringify(wrong)} → ${result.text}`);
+        }
+    });
+
+    test('a new attraction shows in the public list, then can be edited', async () => {
+        const created = await api('POST', '/api/admin/attractions', { token: adminToken, body: place });
+        assert.equal(created.status, 201, created.text);
+        id = created.body.id;
+        const saved = await find(id);
+        assert.equal(saved.name_ar, place.nameAr);
+        assert.equal(Number(saved.price), 25);
+        const edited = await api('PATCH', `/api/admin/attractions/${id}`, { token: adminToken, body: { ...place, name: 'Edited Rock', price: '', rating: '', googleMapsUrl: '' } });
+        assert.equal(edited.status, 200, edited.text);
+        const after = await find(id);
+        assert.equal(after.name, 'Edited Rock');
+        assert.equal(Number(after.price), 0);
+        assert.equal(after.google_map_url, null);
+        assert.equal((await api('PATCH', '/api/admin/attractions/999999', { token: adminToken, body: place })).status, 404);
+    });
+
+    test('a new picture replaces the old upload, and deleting removes the file', async () => {
+        const first = await api('POST', `/api/admin/attractions/${id}/image`, { token: adminToken, form: imageForm(pngBytes, 'image/png', 'x.html') });
+        assert.equal(first.status, 200, first.text);
+        assert.match(first.body.imageUrl, /^\/uploads\/attractions-img\/attraction-[\w-]+\.png$/);
+        assert.equal((await api('POST', `/api/admin/attractions/${id}/image`, { token: adminToken, form: imageForm(Buffer.from('<svg/>'), 'image/svg+xml', 'x.svg') })).status, 400);
+        const second = await api('POST', `/api/admin/attractions/${id}/image`, { token: adminToken, form: imageForm(pngBytes, 'image/png', 'y.png') });
+        await waitFor(() => !fs.existsSync(fileOf(first.body.imageUrl)), 'old picture removed');
+        assert.ok(fs.existsSync(fileOf(second.body.imageUrl)));
+        assert.equal((await api('DELETE', `/api/admin/attractions/${id}`, { token: adminToken })).status, 200);
+        await waitFor(() => !fs.existsSync(fileOf(second.body.imageUrl)), 'picture removed with the attraction');
+        assert.equal(await find(id), undefined);
+        assert.equal((await api('DELETE', `/api/admin/attractions/${id}`, { token: adminToken })).status, 404);
+    });
+
+    test("deleting an attraction never deletes the project's own pictures", async () => {
+        const connection = await mysql.createConnection({ ...dbConfig(), database: TEST_DB });
+        const [row] = await connection.execute("INSERT INTO attractions (name, category, image_url) VALUES ('Seeded', 'natural', '/uploads/attractions-img/jubbah.svg')");
+        await connection.end();
+        assert.equal((await api('DELETE', `/api/admin/attractions/${row.insertId}`, { token: adminToken })).status, 200);
+        await new Promise(resolve => setTimeout(resolve, 200));
+        assert.ok(fs.existsSync(path.join(attractionsDir, 'jubbah.svg')));
+    });
+});
+
 describe('Bookings', () => {
     test('rejects missing details and a bad email', async () => {
         assert.equal((await api('POST', '/api/bookings', { body: {} })).status, 400);
@@ -576,6 +694,66 @@ describe('Bookings', () => {
         const camp = await login('camp-staff', 'new-camp-password');
         await api('PATCH', `/api/provider/bookings/${created.body.bookingId}`, { token: camp.body.token, body: { status: 'cancelled' } });
         assert.equal((await api('POST', '/api/bookings', { body: request })).status, 201);
+    });
+});
+
+describe('Admin: bookings', () => {
+    test('the admin sees every booking and can cancel one, once', async () => {
+        const place = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: 'Admin View Tour', nameAr: 'جولة للعرض', category: 'tour' } });
+        const sent = await api('POST', '/api/bookings', { body: booking(place.body.slug, { date: isoDate(3) }) });
+        assert.equal(sent.status, 201, sent.text);
+        const id = sent.body.bookingId;
+        const find = async () => (await api('GET', '/api/provider/bookings', { token: adminToken })).body.find(row => row.id === id);
+        assert.equal((await find()).provider_slug, place.body.slug);
+        assert.equal((await api('PATCH', `/api/provider/bookings/${id}`, { body: { status: 'cancelled' } })).status, 401);
+        assert.equal((await api('PATCH', `/api/provider/bookings/${id}`, { token: adminToken, body: { status: 'cancelled' } })).status, 200);
+        assert.equal((await find()).status, 'cancelled');
+        assert.equal((await api('PATCH', `/api/provider/bookings/${id}`, { token: adminToken, body: { status: 'cancelled' } })).status, 409);
+    });
+});
+
+describe('Admin: activity log', () => {
+    const entries = async () => (await api('GET', '/api/admin/activity', { token: adminToken })).body;
+    // The entry is written just after the answer is sent, so wait a moment for it.
+    const entryFor = async (match) => {
+        for (let attempt = 0; attempt < 40; attempt++) {
+            const found = (await entries()).find(match);
+            if (found) return found;
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        assert.fail(`no log entry: ${match}`);
+    };
+
+    test('only the admin reads the log', async () => {
+        assert.equal((await api('GET', '/api/admin/activity')).status, 401);
+    });
+
+    test('records changes with who made them, even through an odd-cased address', async () => {
+        const place = await api('POST', '/API/Admin/Services/', { token: adminToken, body: { businessName: 'Logged Tour', nameAr: 'جولة مسجلة', category: 'tour' } });
+        assert.equal(place.status, 201, place.text);
+        const added = await entryFor(row => row.action === 'place.add' && row.target === 'Logged Tour');
+        assert.equal(added.actor, ADMIN.username);
+        assert.equal(added.targetAr, 'جولة مسجلة');
+        await api('DELETE', `/api/admin/providers/${place.body.id}`, { token: adminToken });
+        await entryFor(row => row.action === 'place.delete' && row.target === 'Logged Tour');
+    });
+
+    test('a refused action is not recorded', async () => {
+        const before = (await entries()).length;
+        assert.equal((await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: '' } })).status, 400);
+        await new Promise(resolve => setTimeout(resolve, 200));
+        assert.equal((await entries()).length, before);
+    });
+
+    test('records sign-ins, and never keeps what was typed for an unknown name or any password', async () => {
+        await login(ADMIN.username, 'wrong-password-typed');
+        await login('my-secret-in-wrong-box', 'whatever-password');
+        await login(ADMIN.username, ADMIN.password);
+        await entryFor(row => row.action === 'login.success' && row.actor === ADMIN.username);
+        await entryFor(row => row.action === 'login.failed' && row.actor === ADMIN.username);
+        await entryFor(row => row.action === 'login.failed' && row.actor === null);
+        const all = JSON.stringify(await entries());
+        for (const secret of ['my-secret-in-wrong-box', 'wrong-password-typed', 'whatever-password', ADMIN.password]) assert.ok(!all.includes(secret), secret);
     });
 });
 
@@ -974,5 +1152,61 @@ describe('Inscription letter recognition', () => {
         const result = await predict(PORT, imageForm(pngBytes, 'image/png', 'letter.png'));
         assert.equal(result.status, 503);
         assert.equal(result.body.code, 'AI_UNAVAILABLE');
+    });
+});
+
+describe('Admin: AI status', () => {
+    const AI_PORT = PORT + 8;
+    const PLANNER_PORT = PORT + 9;
+    const http = require('node:http');
+    const plan = {
+        understanding: { tripDays: 1 }, insights: [], stay: { hotelId: 'none' },
+        days: [{ theme: 'Test day', activities: [{ time: '10:00', placeId: 'free-time', reason: 'rest' }] }],
+    };
+    let fakeAi;
+    let plannerServer;
+    let aiStatus = 200;
+    const askPlan = async (body) => (await fetch(`http://localhost:${PLANNER_PORT}/api/plan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).status;
+    const stats = async () => (await api('GET', '/api/admin/ai', { token: adminToken })).body.planner;
+
+    // Stands in for the AI provider used by the trip planner.
+    before(async () => {
+        fakeAi = http.createServer((req, res) => {
+            req.resume();
+            req.on('end', () => {
+                res.writeHead(aiStatus, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify(aiStatus === 200 ? { choices: [{ message: { content: JSON.stringify(plan) } }] } : { error: 'nope' }));
+            });
+        });
+        await new Promise(resolve => fakeAi.listen(AI_PORT, resolve));
+        plannerServer = await startServer(PLANNER_PORT, { AI_API_KEY: 'test-key', AI_API_URL: `http://127.0.0.1:${AI_PORT}` });
+    });
+    after(() => { plannerServer?.kill(); fakeAi?.close(); });
+
+    test('only an admin can see it', async () => {
+        assert.equal((await api('GET', '/api/admin/ai')).status, 401);
+    });
+
+    test('successful and failed plans are counted with a short reason', async () => {
+        const before = await stats();
+        assert.equal(before.configured, false, 'the main test server has no key');
+        assert.equal(await askPlan({ days: 1, interests: [], request: 'secret family words' }), 200);
+        aiStatus = 401;
+        try {
+            assert.equal(await askPlan({ days: 1, interests: [] }), 502);
+        } finally { aiStatus = 200; }
+
+        const result = await stats();
+        assert.equal(result.total, before.total + 2);
+        assert.equal(result.failed, before.failed + 1);
+        assert.deepEqual([result.recent[0].ok, result.recent[0].reason], [0, 'key']);
+        assert.deepEqual([result.recent[1].ok, result.recent[1].reason], [1, null]);
+        assert.ok(!JSON.stringify(result).includes('secret family words'), 'what the visitor wrote is not stored');
+    });
+
+    test('requests that never reach the AI are not counted', async () => {
+        const before = (await stats()).total;
+        assert.equal(await askPlan({ days: 0 }), 400);
+        assert.equal((await stats()).total, before);
     });
 });
