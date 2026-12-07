@@ -18,18 +18,36 @@ All training images are synthetic, made by `src/build_dataset.py` (1000 per clas
 80 / 10 / 10 into train, val and test):
 
 - the letter is redrawn with a shaky hand each time: corners moved, lines that wander,
-  random stroke width, size (15–90% of the frame), place, mirror and slant; most stand
-  about upright, some at any angle;
+  random stroke width (often thick and round-ended, as pecked lines are), size (15–90% of
+  the frame), place, mirror and slant; most stand about upright, some at any angle;
+- ن is drawn both as the chart's dot and as a short upright stroke, the way it is usually
+  carved (`VARIANTS` in `src/hail_letters.py`; the web page still shows the chart form);
 - it is pecked into a generated rock face: sandstone with desert varnish (dark brown, red,
   tan, grey), cracks, pits, sun from one side; the stroke shows lighter fresh rock (or,
   less often, is re-varnished or darker), with hammer marks, wear and an edge shadow;
 - sometimes parts of other letters stand cut off at the edges, as in a crop from a real
   inscription; `none` is bare rock, sometimes with such parts;
-- camera effects: uneven light, blur, noise, contrast, JPEG;
+- camera effects: uneven light, blur, noise, contrast, JPEG, and sometimes a small,
+  soft photo blown up (a letter cropped from a wide shot of a rock);
 - an image where the letter would not stand out from the rock is thrown away.
 
 Test accuracy is on images from the same program, so it says how well the shapes were
 learned, not how the model does on photos of real carvings.
+
+### Real letters (test only)
+
+`src/evaluate_real.py` tests the model on letters cut from real photos of inscriptions:
+
+```powershell
+.venv\Scripts\python -m src.evaluate_real          # models/real_report.json
+```
+
+The photos are from the X account @ThamudicB (مشاري العنزي), used with his permission for
+this project; only his own photos, none credited to another photographer, book or site.
+They are not in git (`ai/dataset/real/` is ignored), so this test runs only where the
+folder has been copied. `labels.json` there gives each letter's box, labelled by matching
+the post's published reading to the Hail chart, and only where the letter was certain.
+None of these letters is used for training.
 
 ## Setup and training (Windows, CPU)
 
