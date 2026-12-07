@@ -22,6 +22,7 @@ export default function AdminLayout() {
     <section className="dashboard-page page-container" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
       {/* الشريط خارج الحاوية حتى يأخذ نفس عرض الناف بار الأصلي */}
       <nav className="admin-nav" aria-label={pick('Admin sections', 'أقسام لوحة الإدارة')}>
+        <img className="admin-nav-mark" src="/brand/logo-mark-white.svg" alt="" />
         <div className="admin-nav-links">
           {tabs.map((tab) => (
             // end: تبويب المنشآت لا يبقى مظللاً وأنت في تبويب آخر

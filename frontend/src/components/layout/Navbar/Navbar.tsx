@@ -5,6 +5,7 @@ import { classNames } from '../../../utils/helpers';
 import { getCurrentRole, homePathForRole, isAuthenticated } from '../../../services/auth';
 import LanguageSwitcher from '../../ui/LanguageSwitcher/LanguageSwitcher';
 import ThemeToggle from '../../ui/ThemeToggle/ThemeToggle';
+import { BrandLockup } from '../../ui/BrandMark/BrandMark';
 import DesktopNavigation from './DesktopNavigation';
 import MobileNavigation from './MobileNavigation';
 import MorphingDropdown from './MorphingDropdown';
@@ -131,8 +132,7 @@ export default function Navbar() {
       onBlur={handleBlur}
     >
       <Link to="/" className="navbar-logo" aria-label={t('brand')} onClick={closeNavigation}>
-        <span className="navbar-logo-mark" aria-hidden="true">⌖</span>
-        <b>{t('brand')}</b>
+        <BrandLockup className="navbar-logo-img" label="" />
       </Link>
 
       <DesktopNavigation

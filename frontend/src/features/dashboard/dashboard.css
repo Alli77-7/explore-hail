@@ -162,6 +162,8 @@
 /* شريط تبويبات لوحة الأدمن: بنفس ألوان الناف بار الأصلي (components/layout/Navbar/Navbar.css) لكن أصغر لأنه ثانوي */
 .dashboard-page.page-container { padding-top: calc(var(--navbar-height) + 10px); }
 .admin-nav { width: fit-content; max-width: calc(100% - 32px); margin: 0 auto 30px; display: flex; align-items: center; gap: 8px; padding: 4px; color: #fff; background: rgba(10, 15, 19, .72); border: 1px solid rgba(255, 255, 255, .09); border-radius: var(--radius-pill); box-shadow: 0 8px 22px rgba(0, 0, 0, .18); backdrop-filter: blur(20px) saturate(135%); }
+/* رمز الشعار الأبيض في أول شريط تبويبات الإدارة */
+.admin-nav-mark { flex: none; width: auto; height: 22px; margin-inline: 10px 2px; }
 .admin-nav-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-width: 0; }
 .admin-nav-links a { padding: 5px 12px; border-radius: var(--radius-pill); color: rgba(255, 255, 255, .82); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: color .25s ease, background .25s ease; }
 .admin-nav-links a:hover { color: #fff; background: rgba(255, 255, 255, .09); }

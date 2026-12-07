@@ -13,6 +13,8 @@
   animation: queue-ticket-in .35s ease;
 }
 
+/* الشعار أعلى التذكرة */
+.queue-ticket-brand { justify-self: start; height: 30px; }
 .queue-ticket-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .queue-ticket-head small { color: var(--color-gold-soft); font-weight: 700; }
 .queue-ticket-head h3 { margin: 4px 0 0; color: #fff; font-size: 1.3rem; }

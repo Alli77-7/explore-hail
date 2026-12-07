@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import heroImage from '../../../assets/images/branding/hail-hero.jpg';
+import { BrandLockup } from '../../../components/ui/BrandMark/BrandMark';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { daysPhrase } from '../../../utils/queueText';
 import { interestOptions, paceLabels } from '../planner.data';
@@ -132,7 +133,7 @@ export default function PlanDocument({ days, smartPlan, preferences, onDone }: P
               <header className="pd-cover">
                 <img src={heroImage} alt="" />
                 <div className="pd-cover-text">
-                  <span className="pd-brand">⌖ {t('brand')}</span>
+                  <BrandLockup className="pd-brand" label={t('brand')} />
                   <h1>{t('pdfTitle')}</h1>
                   <ul>{facts.map(fact => <li key={fact}>{fact}</li>)}</ul>
                 </div>
@@ -159,7 +160,7 @@ export default function PlanDocument({ days, smartPlan, preferences, onDone }: P
 
                 <footer className="pd-footer">
                   <div>
-                    <b>⌖ {t('brand')}</b>
+                    <BrandLockup className="pd-footer-logo" label={t('brand')} />
                     <span>{t('pdfCreated')}: {new Date().toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB')}</span>
                   </div>
                   <div className="pd-logos">

@@ -74,9 +74,13 @@
 }
 
 .pd-brand {
-  color: var(--color-gold-light);
-  font-size: 10pt;
-  font-weight: 800;
+  margin-bottom: 2mm;
+  height: 13mm;
+}
+
+.pd-footer-logo {
+  margin-bottom: 1.5mm;
+  height: 10mm;
 }
 
 .pd-cover h1 {

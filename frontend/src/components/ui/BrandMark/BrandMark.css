@@ -1,0 +1,7 @@
+/* الارتفاع يتحدد من مكان الاستخدام (height)، والعرض يتبع نسبة الشعار */
+.brand-lockup {
+  display: block;
+  flex: none;
+  width: auto;
+  height: 40px;
+}
