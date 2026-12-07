@@ -140,6 +140,13 @@ HAIL_LETTERS = [
     ]),
 ]
 
+# Other forms of a letter seen in real Thamudic B inscriptions from Hail (photos of
+# @ThamudicB, read by the account's owner) that the chart does not draw. Training uses
+# both; the web page shows the chart form.
+VARIANTS = {
+    "noon": [[[(0.5, 0.1), (0.5, 0.9)]]],     # a short upright stroke, not the chart's dot
+}
+
 NONE_CLASS = "none"
 CLASSES = [letter[0] for letter in HAIL_LETTERS] + [NONE_CLASS]
 

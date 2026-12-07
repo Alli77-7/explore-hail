@@ -20,7 +20,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .hail_letters import CLASSES, HAIL_LETTERS, NONE_CLASS
+from .hail_letters import CLASSES, HAIL_LETTERS, NONE_CLASS, VARIANTS
 from .preprocess import IMAGE_SIZE
 
 AI_DIR = Path(__file__).resolve().parents[1]
@@ -33,7 +33,7 @@ PX = WORK / 256       # sizes in pixels below were set for WORK = 256
 # Round letters keep their roundness: a stretched ع (circle) would look like ج (oval)
 ROUND = {"ain", "geem", "waw", "noon"}
 
-STROKES = {cid: strokes for cid, *_, strokes in HAIL_LETTERS}
+STROKES = {cid: [strokes] + VARIANTS.get(cid, []) for cid, *_, strokes in HAIL_LETTERS}   # chart form first
 LETTER_IDS = list(STROKES)
 
 # Rock surfaces (RGB 0-1): dark desert varnish, red and tan sandstone, grey granite.
@@ -169,6 +169,8 @@ def draw(placed, width, canvas):
             cv2.circle(big, tuple(np.int32(xy * 2)), max(1, int(r * 2)), 255, -1, cv2.LINE_AA)
         else:
             cv2.polylines(big, [np.int32(stroke * 2)], False, 255, max(1, int(width * 2)), cv2.LINE_AA)
+            for end in (stroke[0], stroke[-1]):               # round ends, as a pecked line has
+                cv2.circle(big, tuple(np.int32(end * 2)), max(1, int(width)), 255, -1, cv2.LINE_AA)
     return cv2.resize(big, (canvas, canvas), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
 
 
@@ -184,9 +186,12 @@ def letter_mask(rng, cid, fill, inside=True):
     """One letter as a 0-1 mask. fill = its longest side as a share of the frame.
     inside: the whole letter in the frame; otherwise it is cut off at an edge."""
     turn, mirror, aspect, shear = letter_pose(rng, cid)
-    strokes = shaky(rng, STROKES[cid])
+    forms = STROKES[cid]
+    strokes = shaky(rng, forms[rng.integers(len(forms))])
     size = fill * WORK
-    width = max(3.5 * PX, size * rng.uniform(0.05, 0.13))   # thinner lines vanish when worn
+    # mostly fine lines; a quarter wide and blunt, as many real pecked letters are
+    share = rng.uniform(0.05, 0.14) if rng.random() < 0.75 else rng.uniform(0.14, 0.26)
+    width = max(3.5 * PX, size * share)                     # thinner lines vanish when worn
     placed = place(rng, strokes, size, np.zeros(2), turn, mirror, aspect, shear)
 
     points = np.concatenate([
@@ -235,7 +240,7 @@ def carve(rng, rock, fresh, relief, mask):
     else:                             # in shade or filled with dirt: darker
         colour = rock.mean((0, 1)) * rng.uniform(0.4, 0.75)
     texture = (0.75 + 0.5 * np.clip(relief, 0, 1))[..., None]
-    alpha = rng.uniform(0.6, 1.0) * mask[..., None]
+    alpha = rng.uniform(0.45, 1.0) * mask[..., None]
     return rock * (1 - alpha) + np.clip(colour * texture, 0, 1) * alpha
 
 
@@ -249,6 +254,10 @@ def finish(rng, image):
         image = image * light[..., None]
     if rng.random() < 0.4:
         image = cv2.GaussianBlur(image, (0, 0), rng.uniform(0.5, 2.0))
+    if rng.random() < 0.35:           # a small letter in a phone photo: few pixels, soft
+        small = int(rng.integers(28, 72))
+        image = cv2.resize(cv2.resize(image, (small, small), interpolation=cv2.INTER_AREA),
+                           (WORK, WORK), interpolation=cv2.INTER_LINEAR)
     contrast = rng.uniform(0.7, 1.3)
     image = (image - image.mean()) * contrast + image.mean() + rng.uniform(-0.1, 0.1)
     image += rng.normal(0, rng.uniform(0, 0.03), image.shape)

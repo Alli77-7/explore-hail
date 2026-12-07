@@ -52,3 +52,7 @@ backend/uploads/services/provider-*
 
 # Local Claude Code settings
 .claude/
+
+# Real inscription photos used with permission from @ThamudicB (Mishari Al-Anazi): kept off GitHub
+ai/dataset/real/
+ai/models/real_report.json
