@@ -38,7 +38,17 @@ Refresh the service snapshot with `node scripts/snapshot-services.cjs`.
 Set `AI_API_KEY` in `backend/.env` to enable the remote smart planner.
 Without a key, the UI keeps its local itinerary. Bookings and provider/admin sign-in
 require MySQL and the migrations in `database/`; demo mode only previews the catalog.
-Inscription translation is simulated.
+The translation page reads one Thamudic letter from a photo. The trained model is in the
+repository; to turn the page on, install Python 3.10–3.13 once and run
+
+```bash
+npm run setup:ai
+```
+
+(it makes `ai/.venv` and downloads PyTorch for CPU, about 1 GB). After that `npm run dev`
+also starts the letter recognition service (port 8000, or set `AI_PORT`). Without it the
+rest of the site works and the page says recognition is not available. Training and the
+data are described in `ai/README.md`.
 
 ## Project Structure
 

@@ -37,6 +37,8 @@ __pycache__/
 # AI trained models
 *.pth
 *.pt
+# ...except the trained letter model, so a fresh clone can read letters without training
+!ai/models/resnet18_best.pth
 
 # AI outputs and the generated training images (rebuild with src.build_dataset)
 ai/dataset/build/

@@ -226,18 +226,15 @@
 }
 
 /* ===== Letter result ===== */
-/* Noto Sans Old North Arabian (SIL Open Font License, see assets/fonts/OFL.txt): Thamudic
-   letters show even on devices without a font for them. */
-@font-face {
-  font-family: 'Noto Sans Old North Arabian';
-  src: url('../../assets/fonts/NotoSansOldNorthArabian-Regular.ttf') format('truetype');
-  font-display: swap;
-  unicode-range: U+10A80-10A9F;
+/* the letter forms of Jubbah, drawn from the Hail Region Development Authority chart */
+.letter-shape {
+  width: 72%;
+  height: 72%;
+  color: var(--color-gold-deep);
 }
 
-.thamudic {
-  font-family: 'Noto Sans Old North Arabian', sans-serif;
-  line-height: 1;
+[data-theme='dark'] .letter-shape {
+  color: var(--color-gold-light);
 }
 
 .letter-empty {
@@ -380,6 +377,187 @@
     height: 72px;
     font-size: 44px;
   }
+}
+
+/* ===== Crop step ===== */
+.crop-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 26px;
+  text-align: center;
+  border: 2px solid rgba(109, 40, 217, 0.3);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  scroll-margin-top: 90px;
+}
+
+.crop-panel h3 {
+  margin-bottom: 6px;
+  font-size: 22px;
+}
+
+.crop-panel > p {
+  max-width: 520px;
+  margin-bottom: 16px;
+  color: var(--color-text-soft);
+  line-height: 1.7;
+}
+
+/* the stage is exactly the size of the shown photo, so the square can be placed in % of it */
+.crop-stage {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  direction: ltr;
+  line-height: 0;
+  border-radius: var(--radius-sm);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.crop-stage img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+.crop-box {
+  position: absolute;
+  border: 2px solid #fff;
+  /* darkens the photo outside the square */
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+  cursor: move;
+}
+
+.crop-box:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.crop-handle {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 50% 0 50% 50%;
+  background: var(--color-gold);
+  cursor: nwse-resize;
+}
+
+/* a bigger invisible area around the handle for fingers */
+.crop-handle::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+
+.crop-size {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.crop-size button,
+.crop-cancel,
+.crop-again {
+  padding: 9px 16px;
+  border: 1px solid var(--color-lavender-line);
+  border-radius: var(--radius-xs);
+  color: var(--color-text);
+  background: var(--color-muted);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.crop-size button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.crop-zoom-note {
+  margin: 8px 0 0;
+  color: var(--color-text-soft);
+  font-size: 13px;
+}
+
+.crop-size button span {
+  font-size: 13px;
+}
+
+.crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.crop-actions .upload-btn {
+  border: 0;
+  cursor: pointer;
+}
+
+.crop-again {
+  width: 100%;
+  margin-top: 14px;
+}
+
+.result-card {
+  scroll-margin-top: 90px;
+}
+
+.upload-opening {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 175px;
+  margin-top: 20px;
+  border: 1px solid var(--color-lavender-line);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-soft);
+  background: var(--color-muted);
+  font-weight: 800;
+}
+
+.upload-spinner {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--color-lavender-line);
+  border-top-color: var(--color-lavender);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.letter-sent {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 4px;
+}
+
+.letter-sent img {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+  border: 1px solid var(--color-lavender-line);
+  border-radius: var(--radius-sm);
+}
+
+.letter-sent figcaption {
+  color: var(--color-text-soft);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 /* ===== Responsive ===== */

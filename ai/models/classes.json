@@ -1,5 +1,5 @@
 {
- "image_size": 128,
+ "image_size": 160,
  "mean": [
   0.485,
   0.456,
@@ -12,81 +12,22 @@
  ],
  "classes": [
   {
-   "id": "heh",
-   "glyph": "𐪀",
-   "codepoint": "U+10A80",
-   "arabic": "ه",
-   "translit": "h",
-   "name_en": "Heh",
-   "name_ar": "هاء"
-  },
-  {
-   "id": "lam",
-   "glyph": "𐪁",
-   "codepoint": "U+10A81",
-   "arabic": "ل",
-   "translit": "l",
-   "name_en": "Lam",
-   "name_ar": "لام"
-  },
-  {
-   "id": "hah",
-   "glyph": "𐪂",
-   "codepoint": "U+10A82",
-   "arabic": "ح",
-   "translit": "ḥ",
-   "name_en": "Hah",
-   "name_ar": "حاء"
-  },
-  {
-   "id": "meem",
-   "glyph": "𐪃",
-   "codepoint": "U+10A83",
-   "arabic": "م",
-   "translit": "m",
-   "name_en": "Meem",
-   "name_ar": "ميم"
-  },
-  {
-   "id": "qaf",
-   "glyph": "𐪄",
-   "codepoint": "U+10A84",
-   "arabic": "ق",
-   "translit": "q",
-   "name_en": "Qaf",
-   "name_ar": "قاف"
-  },
-  {
-   "id": "waw",
-   "glyph": "𐪅",
-   "codepoint": "U+10A85",
-   "arabic": "و",
-   "translit": "w",
-   "name_en": "Waw",
-   "name_ar": "واو"
-  },
-  {
-   "id": "shin",
-   "glyph": "𐪆",
-   "codepoint": "U+10A86",
-   "arabic": "ش",
-   "translit": "s²",
-   "name_en": "Shin",
-   "name_ar": "شين"
-  },
-  {
-   "id": "reh",
-   "glyph": "𐪇",
-   "codepoint": "U+10A87",
-   "arabic": "ر",
-   "translit": "r",
-   "name_en": "Reh",
-   "name_ar": "راء"
+   "id": "alef",
+   "shape": {
+    "lines": "M50.0 34.0 L50.0 68.0 M50.0 34.0 L36.0 20.0 L26.0 3.0 M50.0 34.0 L64.0 20.0 L76.0 4.0 M50.0 68.0 L32.0 96.0 M50.0 68.0 L68.0 96.0",
+    "dots": []
+   },
+   "arabic": "ا",
+   "translit": "ʾ",
+   "name_en": "Alef",
+   "name_ar": "ألف"
   },
   {
    "id": "beh",
-   "glyph": "𐪈",
-   "codepoint": "U+10A88",
+   "shape": {
+    "lines": "M15.0 95.0 L15.0 24.0 L21.0 10.0 L79.0 10.0 L85.0 24.0 L85.0 95.0",
+    "dots": []
+   },
    "arabic": "ب",
    "translit": "b",
    "name_en": "Beh",
@@ -94,179 +35,288 @@
   },
   {
    "id": "teh",
-   "glyph": "𐪉",
-   "codepoint": "U+10A89",
+   "shape": {
+    "lines": "M50.0 5.0 L50.0 95.0 M6.0 48.0 L94.0 48.0",
+    "dots": []
+   },
    "arabic": "ت",
    "translit": "t",
    "name_en": "Teh",
    "name_ar": "تاء"
   },
   {
-   "id": "sin",
-   "glyph": "𐪊",
-   "codepoint": "U+10A8A",
-   "arabic": "س",
-   "translit": "s¹",
-   "name_en": "Sin",
-   "name_ar": "سين"
-  },
-  {
-   "id": "kaf",
-   "glyph": "𐪋",
-   "codepoint": "U+10A8B",
-   "arabic": "ك",
-   "translit": "k",
-   "name_en": "Kaf",
-   "name_ar": "كاف"
-  },
-  {
-   "id": "noon",
-   "glyph": "𐪌",
-   "codepoint": "U+10A8C",
-   "arabic": "ن",
-   "translit": "n",
-   "name_en": "Noon",
-   "name_ar": "نون"
-  },
-  {
-   "id": "khah",
-   "glyph": "𐪍",
-   "codepoint": "U+10A8D",
-   "arabic": "خ",
-   "translit": "ḫ",
-   "name_en": "Khah",
-   "name_ar": "خاء"
-  },
-  {
-   "id": "sad",
-   "glyph": "𐪎",
-   "codepoint": "U+10A8E",
-   "arabic": "ص",
-   "translit": "ṣ",
-   "name_en": "Sad",
-   "name_ar": "صاد"
-  },
-  {
-   "id": "feh",
-   "glyph": "𐪐",
-   "codepoint": "U+10A90",
-   "arabic": "ف",
-   "translit": "f",
-   "name_en": "Feh",
-   "name_ar": "فاء"
-  },
-  {
-   "id": "alef",
-   "glyph": "𐪑",
-   "codepoint": "U+10A91",
-   "arabic": "ا",
-   "translit": "ʾ",
-   "name_en": "Alef",
-   "name_ar": "ألف"
-  },
-  {
-   "id": "ain",
-   "glyph": "𐪒",
-   "codepoint": "U+10A92",
-   "arabic": "ع",
-   "translit": "ʿ",
-   "name_en": "Ain",
-   "name_ar": "عين"
-  },
-  {
-   "id": "dad",
-   "glyph": "𐪓",
-   "codepoint": "U+10A93",
-   "arabic": "ض",
-   "translit": "ḍ",
-   "name_en": "Dad",
-   "name_ar": "ضاد"
-  },
-  {
-   "id": "geem",
-   "glyph": "𐪔",
-   "codepoint": "U+10A94",
-   "arabic": "ج",
-   "translit": "g",
-   "name_en": "Geem",
-   "name_ar": "جيم"
-  },
-  {
-   "id": "dal",
-   "glyph": "𐪕",
-   "codepoint": "U+10A95",
-   "arabic": "د",
-   "translit": "d",
-   "name_en": "Dal",
-   "name_ar": "دال"
-  },
-  {
-   "id": "ghain",
-   "glyph": "𐪖",
-   "codepoint": "U+10A96",
-   "arabic": "غ",
-   "translit": "ġ",
-   "name_en": "Ghain",
-   "name_ar": "غين"
-  },
-  {
-   "id": "tah",
-   "glyph": "𐪗",
-   "codepoint": "U+10A97",
-   "arabic": "ط",
-   "translit": "ṭ",
-   "name_en": "Tah",
-   "name_ar": "طاء"
-  },
-  {
-   "id": "zain",
-   "glyph": "𐪘",
-   "codepoint": "U+10A98",
-   "arabic": "ز",
-   "translit": "z",
-   "name_en": "Zain",
-   "name_ar": "زاي"
-  },
-  {
-   "id": "thal",
-   "glyph": "𐪙",
-   "codepoint": "U+10A99",
-   "arabic": "ذ",
-   "translit": "ḏ",
-   "name_en": "Thal",
-   "name_ar": "ذال"
-  },
-  {
-   "id": "yeh",
-   "glyph": "𐪚",
-   "codepoint": "U+10A9A",
-   "arabic": "ي",
-   "translit": "y",
-   "name_en": "Yeh",
-   "name_ar": "ياء"
-  },
-  {
    "id": "theh",
-   "glyph": "𐪛",
-   "codepoint": "U+10A9B",
+   "shape": {
+    "lines": "M63.0 16.0 L62.7 18.9 L61.7 21.6 L60.2 24.1 L58.1 26.2 L55.6 27.7 L52.9 28.7 L50.0 29.0 L47.1 28.7 L44.4 27.7 L41.9 26.2 L39.8 24.1 L38.3 21.6 L37.3 18.9 L37.0 16.0 L37.3 13.1 L38.3 10.4 L39.8 7.9 L41.9 5.8 L44.4 4.3 L47.1 3.3 L50.0 3.0 L52.9 3.3 L55.6 4.3 L58.1 5.8 L60.2 7.9 L61.7 10.4 L62.7 13.1 L63.0 16.0 M50.0 29.0 L50.0 74.0 L50.0 75.3 L52.9 77.9 L54.7 81.4 L54.9 85.3 L53.7 89.0 L51.1 91.9 L47.6 93.7 L43.7 93.9 L40.0 92.7 L37.1 90.1 L35.3 86.6 L35.1 82.7 L36.3 79.0 L38.9 76.1 L42.4 74.3 L46.3 74.1 L50.0 75.3",
+    "dots": []
+   },
    "arabic": "ث",
    "translit": "ṯ",
    "name_en": "Theh",
    "name_ar": "ثاء"
   },
   {
-   "id": "zah",
-   "glyph": "𐪜",
-   "codepoint": "U+10A9C",
-   "arabic": "ظ",
-   "translit": "ẓ",
-   "name_en": "Zah",
-   "name_ar": "ظاء"
+   "id": "geem",
+   "shape": {
+    "lines": "M95.0 50.0 L94.0 55.6 L91.1 61.0 L86.4 65.9 L80.1 70.1 L72.5 73.4 L63.9 75.7 L54.7 76.9 L45.3 76.9 L36.1 75.7 L27.5 73.4 L19.9 70.1 L13.6 65.9 L8.9 61.0 L6.0 55.6 L5.0 50.0 L6.0 44.4 L8.9 39.0 L13.6 34.1 L19.9 29.9 L27.5 26.6 L36.1 24.3 L45.3 23.1 L54.7 23.1 L63.9 24.3 L72.5 26.6 L80.1 29.9 L86.4 34.1 L91.1 39.0 L94.0 44.4 L95.0 50.0",
+    "dots": []
+   },
+   "arabic": "ج",
+   "translit": "g",
+   "name_en": "Geem",
+   "name_ar": "جيم"
+  },
+  {
+   "id": "hah",
+   "shape": {
+    "lines": "M24.0 10.0 L76.0 10.0 L76.0 90.0 L24.0 90.0 M30.0 50.0 L76.0 50.0",
+    "dots": []
+   },
+   "arabic": "ح",
+   "translit": "ḥ",
+   "name_en": "Hah",
+   "name_ar": "حاء"
+  },
+  {
+   "id": "khah",
+   "shape": {
+    "lines": "M22.0 2.0 L40.0 30.0 L56.0 60.0 L66.0 80.0 L78.0 98.0 M78.0 2.0 L60.0 30.0 L44.0 60.0 L34.0 80.0 L22.0 98.0",
+    "dots": []
+   },
+   "arabic": "خ",
+   "translit": "ḫ",
+   "name_en": "Khah",
+   "name_ar": "خاء"
+  },
+  {
+   "id": "dal",
+   "shape": {
+    "lines": "M58.0 4.0 L58.0 96.0 M58.0 14.0 L53.5 14.4 L49.3 15.6 L45.5 17.5 L42.4 20.0 L40.0 23.1 L38.5 26.4 L38.0 30.0 L38.5 33.6 L40.0 36.9 L42.4 40.0 L45.5 42.5 L49.3 44.4 L53.5 45.6 L58.0 46.0",
+    "dots": []
+   },
+   "arabic": "د",
+   "translit": "d",
+   "name_en": "Dal",
+   "name_ar": "دال"
+  },
+  {
+   "id": "thal",
+   "shape": {
+    "lines": "M5.0 30.0 L40.0 24.0 L70.0 28.0 L94.0 46.0 M5.0 50.0 L94.0 46.0 M12.0 76.0 L45.0 72.0 L72.0 62.0 L94.0 46.0",
+    "dots": []
+   },
+   "arabic": "ذ",
+   "translit": "ḏ",
+   "name_en": "Thal",
+   "name_ar": "ذال"
+  },
+  {
+   "id": "reh",
+   "shape": {
+    "lines": "M18.0 12.0 L50.0 12.0 L50.0 12.0 L57.0 12.7 L63.8 14.9 L70.0 18.4 L75.5 23.1 L79.9 28.9 L83.3 35.5 L85.3 42.6 L86.0 50.0 L85.3 57.4 L83.3 64.5 L79.9 71.1 L75.5 76.9 L70.0 81.6 L63.8 85.1 L57.0 87.3 L50.0 88.0 L18.0 88.0",
+    "dots": []
+   },
+   "arabic": "ر",
+   "translit": "r",
+   "name_en": "Reh",
+   "name_ar": "راء"
+  },
+  {
+   "id": "zain",
+   "shape": {
+    "lines": "M50.0 10.0 L50.0 90.0 M24.0 10.0 L76.0 10.0 M24.0 90.0 L76.0 90.0",
+    "dots": []
+   },
+   "arabic": "ز",
+   "translit": "z",
+   "name_en": "Zain",
+   "name_ar": "زاي"
+  },
+  {
+   "id": "sin",
+   "shape": {
+    "lines": "M42.0 2.0 L42.0 50.0 L26.0 96.0 M42.0 50.0 L58.0 44.0 L72.0 56.0 L76.0 96.0",
+    "dots": []
+   },
+   "arabic": "س",
+   "translit": "s¹",
+   "name_en": "Sin",
+   "name_ar": "سين"
+  },
+  {
+   "id": "shin",
+   "shape": {
+    "lines": "M50.0 0.5 L54.0 1.3 L57.6 3.7 L60.5 7.3 L62.4 11.9 L63.0 17.0 L62.4 22.1 L60.5 26.7 L57.6 30.3 L54.0 32.7 L50.0 33.5 L46.0 34.3 L42.4 36.7 L39.5 40.3 L37.6 44.9 L37.0 50.0 L37.6 55.1 L39.5 59.7 L42.4 63.3 L46.0 65.7 L50.0 66.5 L54.0 67.3 L57.6 69.7 L60.5 73.3 L62.4 77.9 L63.0 83.0 L62.4 88.1 L60.5 92.7 L57.6 96.3 L54.0 98.7 L50.0 99.5",
+    "dots": []
+   },
+   "arabic": "ش",
+   "translit": "s²",
+   "name_en": "Shin",
+   "name_ar": "شين"
+  },
+  {
+   "id": "sad",
+   "shape": {
+    "lines": "M64.0 17.0 L63.6 20.1 L62.6 23.1 L60.9 25.7 L58.7 27.9 L56.1 29.6 L53.1 30.6 L50.0 31.0 L46.9 30.6 L43.9 29.6 L41.3 27.9 L39.1 25.7 L37.4 23.1 L36.4 20.1 L36.0 17.0 L36.4 13.9 L37.4 10.9 L39.1 8.3 L41.3 6.1 L43.9 4.4 L46.9 3.4 L50.0 3.0 L53.1 3.4 L56.1 4.4 L58.7 6.1 L60.9 8.3 L62.6 10.9 L63.6 13.9 L64.0 17.0 M50.0 31.0 L50.0 64.0 M50.0 64.0 L24.0 95.0 M50.0 64.0 L76.0 95.0",
+    "dots": []
+   },
+   "arabic": "ص",
+   "translit": "ṣ",
+   "name_en": "Sad",
+   "name_ar": "صاد"
+  },
+  {
+   "id": "dad",
+   "shape": {
+    "lines": "M30.0 0.0 L27.0 100.0 M72.0 14.0 L74.0 100.0 M28.0 42.0 L73.0 40.0 M28.0 72.0 L74.0 70.0",
+    "dots": []
+   },
+   "arabic": "ض",
+   "translit": "ḍ",
+   "name_en": "Dad",
+   "name_ar": "ضاد"
+  },
+  {
+   "id": "tah",
+   "shape": {
+    "lines": "M50.0 2.0 L50.0 98.0 M14.0 18.0 L50.0 15.0 L86.0 12.0 M14.0 42.0 L50.0 40.0 L86.0 38.0 M16.0 66.0 L50.0 64.0 L84.0 62.0",
+    "dots": []
+   },
+   "arabic": "ط",
+   "translit": "ṭ",
+   "name_en": "Tah",
+   "name_ar": "طاء"
+  },
+  {
+   "id": "ain",
+   "shape": {
+    "lines": "M90.0 50.0 L89.0 58.9 L86.0 67.4 L81.3 74.9 L74.9 81.3 L67.4 86.0 L58.9 89.0 L50.0 90.0 L41.1 89.0 L32.6 86.0 L25.1 81.3 L18.7 74.9 L14.0 67.4 L11.0 58.9 L10.0 50.0 L11.0 41.1 L14.0 32.6 L18.7 25.1 L25.1 18.7 L32.6 14.0 L41.1 11.0 L50.0 10.0 L58.9 11.0 L67.4 14.0 L74.9 18.7 L81.3 25.1 L86.0 32.6 L89.0 41.1 L90.0 50.0",
+    "dots": []
+   },
+   "arabic": "ع",
+   "translit": "ʿ",
+   "name_en": "Ain",
+   "name_ar": "عين"
+  },
+  {
+   "id": "ghain",
+   "shape": {
+    "lines": "M2.0 90.0 L22.0 90.0 L22.0 56.0 L22.0 56.0 L22.6 47.8 L24.3 39.9 L27.1 32.7 L30.8 26.3 L35.3 21.1 L40.5 17.2 L46.1 14.8 L52.0 14.0 L57.9 14.8 L63.5 17.2 L68.7 21.1 L73.2 26.3 L76.9 32.7 L79.7 39.9 L81.4 47.8 L82.0 56.0 L82.0 95.0",
+    "dots": []
+   },
+   "arabic": "غ",
+   "translit": "ġ",
+   "name_en": "Ghain",
+   "name_ar": "غين"
+  },
+  {
+   "id": "feh",
+   "shape": {
+    "lines": "M73.0 12.7 L66.7 10.7 L60.0 10.0 L53.3 10.7 L47.0 12.7 L41.6 15.9 L37.5 20.0 L34.9 24.8 L34.0 30.0 L34.9 35.2 L37.5 40.0 L41.6 44.1 L47.0 47.3 L53.3 49.3 L60.0 50.0 L52.2 49.7 L45.0 51.9 L38.8 55.4 L34.0 60.0 L31.0 65.3 L30.0 71.0 L31.0 76.7 L34.0 82.0 L38.8 86.6 L45.0 90.1 L52.2 92.3 L60.0 93.0 L67.8 92.3 L75.0 90.1",
+    "dots": []
+   },
+   "arabic": "ف",
+   "translit": "f",
+   "name_en": "Feh",
+   "name_ar": "فاء"
+  },
+  {
+   "id": "qaf",
+   "shape": {
+    "lines": "M50.0 2.0 L50.0 98.0 M67.0 50.0 L66.6 53.8 L65.3 57.4 L63.3 60.6 L60.6 63.3 L57.4 65.3 L53.8 66.6 L50.0 67.0 L46.2 66.6 L42.6 65.3 L39.4 63.3 L36.7 60.6 L34.7 57.4 L33.4 53.8 L33.0 50.0 L33.4 46.2 L34.7 42.6 L36.7 39.4 L39.4 36.7 L42.6 34.7 L46.2 33.4 L50.0 33.0 L53.8 33.4 L57.4 34.7 L60.6 36.7 L63.3 39.4 L65.3 42.6 L66.6 46.2 L67.0 50.0",
+    "dots": []
+   },
+   "arabic": "ق",
+   "translit": "q",
+   "name_en": "Qaf",
+   "name_ar": "قاف"
+  },
+  {
+   "id": "kaf",
+   "shape": {
+    "lines": "M30.0 2.0 L30.0 98.0 M30.0 42.0 L42.0 26.0 L60.0 24.0 L72.0 38.0 L75.0 98.0",
+    "dots": []
+   },
+   "arabic": "ك",
+   "translit": "k",
+   "name_en": "Kaf",
+   "name_ar": "كاف"
+  },
+  {
+   "id": "lam",
+   "shape": {
+    "lines": "M30.0 16.0 L42.0 5.0 L58.0 6.0 L66.0 18.0 L68.0 96.0",
+    "dots": []
+   },
+   "arabic": "ل",
+   "translit": "l",
+   "name_en": "Lam",
+   "name_ar": "لام"
+  },
+  {
+   "id": "meem",
+   "shape": {
+    "lines": "M5.0 92.0 L5.0 50.0 L5.0 50.0 L5.9 42.2 L8.4 34.7 L12.6 27.8 L18.2 21.7 L25.0 16.7 L32.8 13.0 L41.2 10.8 L50.0 10.0 L58.8 10.8 L67.2 13.0 L75.0 16.7 L81.8 21.7 L87.4 27.8 L91.6 34.7 L94.1 42.2 L95.0 50.0 L95.0 92.0 M30.0 92.0 L30.0 66.0 L30.0 66.0 L30.7 59.8 L32.9 54.0 L36.4 49.0 L41.0 45.2 L46.3 42.8 L52.0 42.0 L57.7 42.8 L63.0 45.2 L67.6 49.0 L71.1 54.0 L73.3 59.8 L74.0 66.0 L74.0 92.0 M5.0 92.0 L30.0 92.0",
+    "dots": []
+   },
+   "arabic": "م",
+   "translit": "m",
+   "name_en": "Meem",
+   "name_ar": "ميم"
+  },
+  {
+   "id": "noon",
+   "shape": {
+    "lines": "",
+    "dots": [
+     [
+      50.0,
+      50.0,
+      30.0
+     ]
+    ]
+   },
+   "arabic": "ن",
+   "translit": "n",
+   "name_en": "Noon",
+   "name_ar": "نون"
+  },
+  {
+   "id": "heh",
+   "shape": {
+    "lines": "M50.0 50.0 L50.0 98.0 M50.0 50.0 L34.0 30.0 L22.0 4.0 M50.0 50.0 L68.0 32.0 L80.0 6.0",
+    "dots": []
+   },
+   "arabic": "ه",
+   "translit": "h",
+   "name_en": "Heh",
+   "name_ar": "هاء"
+  },
+  {
+   "id": "waw",
+   "shape": {
+    "lines": "M80.0 50.0 L79.2 59.3 L77.0 68.2 L73.5 76.2 L68.7 82.8 L63.0 87.8 L56.7 90.9 L50.0 92.0 L43.3 90.9 L37.0 87.8 L31.3 82.8 L26.5 76.2 L23.0 68.2 L20.8 59.3 L20.0 50.0 L20.8 40.7 L23.0 31.8 L26.5 23.8 L31.3 17.2 L37.0 12.2 L43.3 9.1 L50.0 8.0 L56.7 9.1 L63.0 12.2 L68.7 17.2 L73.5 23.8 L77.0 31.8 L79.2 40.7 L80.0 50.0 M22.0 50.0 L78.0 50.0",
+    "dots": []
+   },
+   "arabic": "و",
+   "translit": "w",
+   "name_en": "Waw",
+   "name_ar": "واو"
+  },
+  {
+   "id": "yeh",
+   "shape": {
+    "lines": "M64.0 17.0 L63.6 20.1 L62.6 23.1 L60.9 25.7 L58.7 27.9 L56.1 29.6 L53.1 30.6 L50.0 31.0 L46.9 30.6 L43.9 29.6 L41.3 27.9 L39.1 25.7 L37.4 23.1 L36.4 20.1 L36.0 17.0 L36.4 13.9 L37.4 10.9 L39.1 8.3 L41.3 6.1 L43.9 4.4 L46.9 3.4 L50.0 3.0 L53.1 3.4 L56.1 4.4 L58.7 6.1 L60.9 8.3 L62.6 10.9 L63.6 13.9 L64.0 17.0 M50.0 31.0 L50.0 98.0",
+    "dots": []
+   },
+   "arabic": "ي",
+   "translit": "y",
+   "name_en": "Yeh",
+   "name_ar": "ياء"
   },
   {
    "id": "none",
-   "glyph": "",
-   "codepoint": "",
+   "shape": null,
    "arabic": "",
    "translit": "",
    "name_en": "Not a letter",

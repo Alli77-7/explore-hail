@@ -1,8 +1,13 @@
 // يرسل صورة حرف ثمودي للباك إند (POST /api/inscriptions/predict) ويرجّع نتيجة المودل
+// شكل الحرف في مربع 100 × 100: مسار SVG للخطوط، والنقاط [x, y, نصف القطر]
+export interface LetterShapeData {
+  lines: string;
+  dots: [number, number, number][];
+}
+
 export interface LetterCandidate {
   id: string;
-  glyph: string;
-  codepoint: string;
+  shape: LetterShapeData | null; // null = "ليس حرفاً"
   arabic: string;
   translit: string;
   name_en: string;

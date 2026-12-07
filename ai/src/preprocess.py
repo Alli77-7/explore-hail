@@ -4,7 +4,7 @@ from PIL import Image
 from torchvision import transforms
 
 
-IMAGE_SIZE = 128
+IMAGE_SIZE = 160
 MEAN = [0.485, 0.456, 0.406]
 STD = [0.229, 0.224, 0.225]
 
@@ -33,14 +33,15 @@ def preprocess_image(image):
     return Image.fromarray(enhanced_rgb)
 
 
-# No flips are wrong here: these scripts run in any direction and letters mirror with it,
-# and a letter can stand at any angle on the rock.
+# Flips are right here: these scripts run in either direction and letters mirror with it.
+# The turn stays small: build_dataset already lays some letters at any angle, and a full
+# turn on every image would make ب (∩) and ر (⊃) the same shape.
 train_transforms = transforms.Compose([
     transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
     transforms.RandomAffine(
-        degrees=180,
-        translate=(0.1, 0.1),
-        scale=(0.8, 1.15),
+        degrees=15,
+        translate=(0.08, 0.08),
+        scale=(0.85, 1.1),
         shear=8,
         fill=128
     ),

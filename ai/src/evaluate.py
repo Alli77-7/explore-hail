@@ -1,4 +1,4 @@
-"""Accuracy on the test split, per letter, with real photos and synthetic images apart.
+"""Accuracy on the test split, per letter.
 
     ai\\.venv\\Scripts\\python -m src.evaluate               (run from the ai folder)
 
@@ -13,21 +13,11 @@ import torch
 from torch.utils.data import DataLoader
 
 from .dataset import ThamudicDataset
-from .letters import class_info
+from .hail_letters import class_info
 from .model import create_model
 from .preprocess import eval_transforms
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
-
-
-def accuracy(mask, truth, guess):
-    count = int(mask.sum())
-    return (int((truth[mask] == guess[mask]).sum()), count)
-
-
-def fmt(pair):
-    right, count = pair
-    return "—" if count == 0 else f"{100 * right / count:.0f}% ({right}/{count})"
 
 
 def main():
@@ -37,49 +27,55 @@ def main():
     model.eval()
 
     test_set = ThamudicDataset("test", eval_transforms)
-    guesses = []
+    guesses, scores = [], []
     with torch.no_grad():
         for images, _ in DataLoader(test_set, batch_size=128):
-            guesses.append(model(images.to(device)).argmax(1).cpu().numpy())
-    guess = np.concatenate(guesses)
+            probabilities = torch.softmax(model(images.to(device)), dim=1).cpu()
+            guesses.append(probabilities.argmax(1).numpy())
+            scores.append(probabilities.max(1).values.numpy())
+    guess, score = np.concatenate(guesses), np.concatenate(scores) * 100
     truth = np.array(test_set.labels)
-    real = test_set.is_real
 
     rows, report = [], {"classes": {}}
     for index, item in enumerate(info):
         in_class = truth == index
-        r, s = accuracy(in_class & real, truth, guess), accuracy(in_class & ~real, truth, guess)
-        wrong = Counter(info[g]["id"] for g in guess[in_class & (guess != index)])
-        confused = ", ".join(f"{cid} ×{n}" for cid, n in wrong.most_common(2))
-        report["classes"][item["id"]] = {"real": r, "synthetic": s, "confused_with": dict(wrong)}
-        label = f"{item['name_en']} {item['arabic']}".strip()
-        rows.append(f"| {label} | {fmt(r)} | {fmt(s)} | {confused or '—'} |")
+        right, count = int((guess[in_class] == index).sum()), int(in_class.sum())
+        wrong = Counter(int(g) for g in guess[in_class & (guess != index)])
+        confused = ", ".join(f"{info[g]['arabic'] or info[g]['id']} ×{n}" for g, n in wrong.most_common(2))
+        report["classes"][item["id"]] = {
+            "right": right, "count": count, "confused_with": {info[g]["id"]: n for g, n in wrong.items()},
+        }
+        label = f"{item['arabic']} {item['name_en']}".strip()
+        rows.append(f"| {label} | {100 * right / count:.0f}% ({right}/{count}) | {confused or '—'} |")
 
-    overall_real = accuracy(real, truth, guess)
-    overall_syn = accuracy(~real, truth, guess)
-    report["overall"] = {"real": overall_real, "synthetic": overall_syn}
+    right_all = int((guess == truth).sum())
+    report["overall"] = {"right": right_all, "count": len(truth)}
+    calibration = []
+    for low, high in [(0, 40), (40, 60), (60, 80), (80, 90), (90, 101)]:
+        band = (score >= low) & (score < high)
+        if band.any():
+            calibration.append(f"| {low}–{min(high, 100)}% | {int(band.sum())} | "
+                               f"{100 * (guess[band] == truth[band]).mean():.0f}% |")
 
     lines = [
         "# Thamudic letter model: test accuracy",
         "",
-        f"- Real photos: **{fmt(overall_real)}**",
-        f"- Synthetic images: **{fmt(overall_syn)}**",
+        f"- Test images: **{100 * right_all / len(truth):.1f}% ({right_all}/{len(truth)})**",
         "",
-        "Real photos exist only for 8 letters and \"not a letter\"; the other 20 letters are",
-        "tested on synthetic images drawn from the same font they were trained on, so their",
-        "numbers say little about real carvings. Small real counts (under ~10) are not reliable.",
+        "Every image here is synthetic: Hail letter forms (src/hail_letters.py) carved on",
+        "generated rock, made by the same program as the training images but never trained on.",
+        "So this shows the model learned the letter shapes; it does not show how it does on",
+        "photos of real carvings, which can only be measured with real photos.",
         "",
-        "**Read the real-photo number with care.** The real images reuse the same drawn stroke on",
-        "different rock backgrounds, so most real test images have a near twin in training",
-        "(checked 2026-12-06: 137 of 146 have a training image with feature similarity > 0.95).",
-        "The number shows the model knows these strokes, not that it reads a new carving. A fairer",
-        "check: the 47 epsilon-shaped images left out of training (ح per the Safaitic table) were",
-        "read as ح only once; most went to ذ or ط, with a median confidence of 48%, so the page's",
-        "low-confidence warning (under 60%) showed for most of them.",
-        "",
-        "| Letter | Real photos | Synthetic | Most often mistaken for |",
-        "|---|---|---|---|",
+        "| Letter | Right | Most often mistaken for |",
+        "|---|---|---|",
         *rows,
+        "",
+        "How far the confidence can be trusted (all test images):",
+        "",
+        "| Confidence | Images | Right |",
+        "|---|---|---|",
+        *calibration,
         "",
     ]
     (MODELS_DIR / "accuracy_report.md").write_text("\n".join(lines), encoding="utf-8")

@@ -2,7 +2,7 @@
 
     ai\\.venv\\Scripts\\python -m src.test_model
 """
-from .letters import CLASSES
+from .hail_letters import CLASSES
 from .model import create_model
 
 model, device = create_model(len(CLASSES))

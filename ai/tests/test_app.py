@@ -1,6 +1,6 @@
 """Tests for the AI service. Run from the ai folder:  .venv\\Scripts\\python -m pytest tests -q
 
-They use the trained model in ai/models and a few real images from the test split."""
+They use the trained model in ai/models and images from the test split (never trained on)."""
 import io
 from pathlib import Path
 
@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from src import app as app_module
-from src.letters import CLASSES
+from src.hail_letters import CLASSES
 
 AI_DIR = Path(__file__).resolve().parents[1]
 TEST_DIR = AI_DIR / "dataset" / "build" / "test"
@@ -60,17 +60,17 @@ def test_answer_shape(client):
 
 
 @needs_model
-@pytest.mark.parametrize("cls", ["lam", "hah", "heh", "reh", "sad", "yeh"])
-def test_real_letters_from_the_test_split(client, cls):
-    """Most held-out real photos of a letter are read as that letter."""
-    paths = sorted((TEST_DIR / cls).glob("real_*.png"))
+@pytest.mark.parametrize("cls", ["hah", "feh", "yeh", "qaf", "beh", "reh", "noon", "none"])
+def test_letters_from_the_test_split(client, cls):
+    """Most held-out images of a letter are read as that letter, through the real API."""
+    paths = sorted((TEST_DIR / cls).glob("*.png"))
     if not paths:
-        pytest.skip(f"no real test images for {cls}")
+        pytest.skip(f"no test images for {cls} (run src.build_dataset)")
     right = 0
     for path in paths:
         response = client.post("/predict", files={"file": (path.name, path.read_bytes(), "image/png")})
         right += response.json()["prediction"]["best"]["id"] == cls
-    assert right / len(paths) >= 0.5, f"{cls}: {right}/{len(paths)}"
+    assert right / len(paths) >= 0.7, f"{cls}: {right}/{len(paths)}"
 
 
 @needs_model
