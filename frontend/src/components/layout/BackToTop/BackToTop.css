@@ -16,7 +16,7 @@
   opacity: 0;
   pointer-events: none;
   transform: translateY(16px);
-  transition: 0.3s;
+  transition: opacity 0.3s, transform 0.3s;
 }
 
 .back-to-top.show {

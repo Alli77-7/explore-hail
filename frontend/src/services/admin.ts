@@ -30,6 +30,28 @@ export class AdminRequestError extends Error {
 // The API answers in English; the admin page shows Arabic when the site is in Arabic.
 const arabicErrors: Record<string, string> = {
   'Establishment already has an account': 'هذه المنشأة لها حساب دخول بالفعل.',
+  'Failed to load bookings': 'تعذّر تحميل الحجوزات.',
+  'Failed to load the activity log': 'تعذّر تحميل سجل المنصة.',
+  'Failed to update booking': 'تعذّر إلغاء الحجز، حاول مرة ثانية.',
+  'This booking is no longer active': 'هذا الحجز انتهى أو أُلغي من قبل.',
+  'Booking not found': 'الحجز غير موجود، حدّث الصفحة.',
+  'Name and description are required in Arabic and English': 'اكتب الاسم والوصف بالعربية والإنجليزية.',
+  'Choose a valid category': 'اختر تصنيفًا صحيحًا.',
+  'Price must be zero or more': 'رسوم الدخول لازم تكون صفرًا أو أكثر.',
+  'Rating must be between 0 and 5': 'التقييم لازم يكون من 0 إلى 5.',
+  'Attraction not found': 'المعلم غير موجود، ربما حُذف. حدّث الصفحة.',
+  'Failed to save the attraction': 'تعذّر حفظ المعلم، حاول مرة ثانية.',
+  'Failed to delete the attraction': 'تعذّر حذف المعلم، حاول مرة ثانية.',
+  'Failed to upload the picture': 'تعذّر رفع الصورة، حاول مرة ثانية.',
+  'Password must be 8 to 200 characters': 'كلمة المرور لازم تكون من 8 إلى 200 حرف.',
+  'Current password is wrong': 'كلمة المرور الحالية غير صحيحة.',
+  'Too many wrong passwords. Try again later.': 'محاولات خاطئة كثيرة، جرّب بعد ربع ساعة.',
+  'You cannot delete your own account': 'لا يمكنك حذف حسابك أنت.',
+  'Admin account not found': 'حساب المدير غير موجود، ربما حُذف. حدّث الصفحة.',
+  'Failed to load admin accounts': 'تعذّر تحميل حسابات الإدارة.',
+  'Failed to create admin account': 'تعذّرت إضافة المدير، حاول مرة ثانية.',
+  'Failed to change password': 'تعذّر تغيير كلمة المرور، حاول مرة ثانية.',
+  'Failed to delete admin account': 'تعذّر حذف المدير، حاول مرة ثانية.',
   'Username must be 3-40 English letters, numbers, dot, dash or underscore': 'اسم المستخدم من 3 إلى 40 حرفًا: حروف إنجليزية صغيرة أو أرقام أو . - _ فقط، بدون مسافات.',
   'GOOGLE_MAPS_API_KEY is not configured': 'مفتاح قوقل ماب غير مضبوط في السيرفر. أضف GOOGLE_MAPS_API_KEY في ملف backend/.env ثم أعد تشغيل السيرفر.',
   'Google Maps found no place for this establishment': 'ما لقينا المنشأة في قوقل ماب. ألصق رابطها من قوقل ماب في «تعديل» ثم اضغط «اربط» مرة ثانية.',
@@ -127,4 +149,103 @@ export async function syncAdminRatings(): Promise<{ synced: number; skipped?: bo
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(inArabic(body?.error || 'Failed to sync ratings'));
   return body;
+}
+
+// ───── حسابات الإدارة (backend/src/adminAccounts.js) ─────
+export type AdminAccount = { id: number; username: string; fullName: string; isMe: boolean };
+
+// طلب واحد لكل عمليات الحسابات: يرمي AdminRequestError بنص مفهوم إذا فشل
+async function accountsRequest<T>(path: string, fallback: string, method = 'GET', payload?: object): Promise<T> {
+  const response = await fetch(`/api/admin/accounts${path}`, { method, headers: headers(), body: payload && JSON.stringify(payload) });
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, fallback));
+  return response.json();
+}
+
+export const getAdminAccounts = () => accountsRequest<AdminAccount[]>('', 'Failed to load admin accounts');
+
+export const createAdminAccount = (account: { username: string; password: string; fullName: string }) =>
+  accountsRequest<AdminAccount>('', 'Failed to create admin account', 'POST', account);
+
+export const changeMyPassword = (currentPassword: string, newPassword: string) =>
+  accountsRequest<{ changed: boolean }>('/me/password', 'Failed to change password', 'PATCH', { currentPassword, newPassword });
+
+export const deleteAdminAccount = (id: number) =>
+  accountsRequest<{ deleted: boolean }>(`/${id}`, 'Failed to delete admin account', 'DELETE');
+
+// ───── المعالم السياحية (backend/src/adminAttractions.js) ─────
+export type AttractionPayload = {
+  name: string; nameAr: string; description: string; descriptionAr: string;
+  category: string; price: string; rating: string; googleMapsUrl: string;
+};
+
+// طلب واحد لكل عمليات المعالم: يرمي AdminRequestError بنص مفهوم إذا فشل
+async function attractionsRequest<T>(path: string, fallback: string, options: RequestInit): Promise<T> {
+  const response = await fetch(`/api/admin/attractions${path}`, options);
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, fallback));
+  return response.json();
+}
+
+export const createAttraction = (attraction: AttractionPayload) =>
+  attractionsRequest<{ id: number }>('', 'Failed to save the attraction', { method: 'POST', headers: headers(), body: JSON.stringify(attraction) });
+
+export const updateAttraction = (id: number, attraction: AttractionPayload) =>
+  attractionsRequest<{ id: number }>(`/${id}`, 'Failed to save the attraction', { method: 'PATCH', headers: headers(), body: JSON.stringify(attraction) });
+
+export const deleteAttraction = (id: number) =>
+  attractionsRequest<{ deleted: boolean }>(`/${id}`, 'Failed to delete the attraction', { method: 'DELETE' });
+
+export const uploadAttractionImage = (id: number, file: File) => {
+  const form = new FormData();
+  form.append('image', file);
+  return attractionsRequest<{ imageUrl: string }>(`/${id}/image`, 'Failed to upload the picture', { method: 'POST', body: form });
+};
+
+// ───── الحجوزات (نفس روابط لوحات المنشآت في server.js، والأدمن يرى الكل) ─────
+export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'rejected';
+export type AdminBooking = {
+  id: number; provider_slug: string; business_name: string; name_ar: string | null;
+  full_name: string | null; phone: string | null; num_adults: number; status: BookingStatus; notes: string | null;
+  booking_date: string | null; check_in_date: string | null; check_out_date: string | null; room_type: string | null;
+  queue_position: number | null; source: 'online' | 'walk_in';
+};
+
+export async function getAdminBookings(): Promise<AdminBooking[]> {
+  const response = await fetch('/api/provider/bookings');
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, 'Failed to load bookings'));
+  return response.json();
+}
+
+export async function cancelBooking(id: number) {
+  const response = await fetch(`/api/provider/bookings/${id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ status: 'cancelled' }) });
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, 'Failed to update booking'));
+  return response.json();
+}
+
+// ───── سجل المنصة (backend/src/activityLog.js) ─────
+export type ActivityEntry = {
+  id: number; actor: string | null; role: 'admin' | 'provider' | null;
+  action: string; target: string | null; targetAr: string | null;
+  time: number; // بالثواني
+};
+
+export async function getActivityLog(): Promise<ActivityEntry[]> {
+  const response = await fetch('/api/admin/activity');
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, 'Failed to load the activity log'));
+  return response.json();
+}
+
+// ───── الذكاء الاصطناعي (backend/src/aiStats.js) ─────
+export type AiRequest = {
+  id: number; ok: 0 | 1;
+  reason: string | null; // سبب الفشل بكلمة، مثل key أو timeout
+  durationMs: number;
+  time: number; // بالثواني
+};
+export type AiServiceStats = { total: number; failed: number; recent: AiRequest[] };
+export type AiStatus = { planner: AiServiceStats & { configured: boolean } };
+
+export async function getAiStatus(): Promise<AiStatus> {
+  const response = await fetch('/api/admin/ai');
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, 'Failed to load the AI status'));
+  return response.json();
 }

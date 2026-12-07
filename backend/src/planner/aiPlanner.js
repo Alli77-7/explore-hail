@@ -231,6 +231,7 @@ async function requestPlan(preferences, catalog, apiKey) {
     if (!response.ok) {
         const details = await response.text();
         const error = new Error(`AI request failed (${response.status}): ${details.slice(0, 300)}`);
+        error.status = response.status;
         // 400 هنا غالباً JSON ما ضبط، أما المفتاح الغلط أو تجاوز الحد فما تفيد معه الإعادة
         error.retryable = response.status === 400 || response.status >= 500;
         throw error;

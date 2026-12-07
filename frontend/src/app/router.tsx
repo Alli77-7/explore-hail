@@ -9,7 +9,13 @@ import TranslationPage from '../features/translation/TranslationPage';
 import TripPlannerPage from '../features/tripPlanner/TripPlannerPage';
 import LoginPage from '../features/auth/LoginPage';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
+import AdminLayout from '../features/dashboard/AdminLayout';
 import DashboardPage from '../features/dashboard/DashboardPage';
+import AdminAccountsPage from '../features/dashboard/AdminAccountsPage';
+import AdminAttractionsPage from '../features/dashboard/AdminAttractionsPage';
+import AdminBookingsPage from '../features/dashboard/AdminBookingsPage';
+import AdminLogPage from '../features/dashboard/AdminLogPage';
+import AdminAiPage from '../features/dashboard/AdminAiPage';
 import RestaurantQueuePage from '../features/restaurant/RestaurantQueuePage';
 import HotelDashboardPage, { BookingRequestsPage } from '../features/hotel/HotelDashboardPage';
 
@@ -27,7 +33,21 @@ export const router = createBrowserRouter([
       { path: 'login', element: <LoginPage /> },
       {
         element: <ProtectedRoute role="admin" />,
-        children: [{ path: 'dashboard', element: <DashboardPage /> }],
+        children: [
+          {
+            // لوحة الأدمن: AdminLayout يعرض شريط التبويبات، وكل تبويب رابط تحته
+            path: 'dashboard',
+            element: <AdminLayout />,
+            children: [
+              { index: true, element: <DashboardPage /> },
+              { path: 'attractions', element: <AdminAttractionsPage /> },
+              { path: 'bookings', element: <AdminBookingsPage /> },
+              { path: 'ai', element: <AdminAiPage /> },
+              { path: 'log', element: <AdminLogPage /> },
+              { path: 'admins', element: <AdminAccountsPage /> },
+            ],
+          },
+        ],
       },
       {
         element: <ProtectedRoute role="restaurant" />,

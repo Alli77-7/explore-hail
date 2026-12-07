@@ -120,3 +120,25 @@ CREATE TABLE push_subscriptions (
     INDEX idx_push_subscriptions_booking (booking_id),
     FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
 );
+
+-- Platform activity log: who did what and when (backend/src/activityLog.js).
+CREATE TABLE activity_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    actor VARCHAR(80) NULL,
+    actor_role VARCHAR(20) NULL,
+    action VARCHAR(40) NOT NULL,
+    target VARCHAR(200) NULL,
+    target_ar VARCHAR(200) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- How often the AI features are used and fail (backend/src/aiStats.js).
+CREATE TABLE ai_usage (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    service VARCHAR(20) NOT NULL,
+    ok TINYINT(1) NOT NULL,
+    reason VARCHAR(20) NULL,
+    duration_ms INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ai_usage_service (service, id)
+);
