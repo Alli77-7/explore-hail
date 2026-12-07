@@ -10,6 +10,7 @@ import { interestOptions, paceLabels } from '../planner.data';
 import type { PlanDay, SmartPlan, TripPreferences } from '../planner.types';
 import { daypart, kindLabels } from '../planner.labels';
 import StopIcon from './StopIcon';
+import PlaceImage from '../../../components/ui/PlaceImage/PlaceImage';
 import './PlanDocument.css';
 
 interface PlanDocumentProps {
@@ -97,7 +98,7 @@ export default function PlanDocument({ days, smartPlan, preferences, onDone }: P
                 <span>{t(part.label)}</span>
               </div>
               {activity.image ? (
-                <img src={activity.image} alt="" className="pd-image" />
+                <PlaceImage src={activity.image} alt="" className="pd-image" />
               ) : (
                 <span className="pd-image pd-image-empty"><StopIcon kind={activity.kind} /></span>
               )}
@@ -142,7 +143,7 @@ export default function PlanDocument({ days, smartPlan, preferences, onDone }: P
 
               {smartPlan?.stay && (
                 <section className="pd-stay">
-                  <img src={smartPlan.stay.image} alt="" />
+                  <PlaceImage src={smartPlan.stay.image} alt="" />
                   <div>
                     <span>{t('stayTitle')}</span>
                     <h2>{pick(smartPlan.stay.title, smartPlan.stay.titleAr)}</h2>

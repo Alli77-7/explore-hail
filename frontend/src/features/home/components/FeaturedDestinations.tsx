@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Card from '../../../components/ui/Card/Card';
+import PlaceImage from '../../../components/ui/PlaceImage/PlaceImage';
 import SectionTitle from '../../../components/ui/SectionTitle/SectionTitle';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { getAttractions } from '../../../services/attractions';
@@ -46,12 +47,8 @@ export default function FeaturedDestinations() {
               event.key === 'Enter' && setSelected(attraction)
             }
           >
-            <img
-              src={
-                attraction.image_url
-                  ? attraction.image_url
-                  : ''
-              }
+            <PlaceImage
+              src={attraction.image_url || undefined}
               alt={pick(
                 attraction.name,
                 attraction.name_ar ?? attraction.name
