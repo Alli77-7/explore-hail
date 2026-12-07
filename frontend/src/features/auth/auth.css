@@ -1,1 +1,40 @@
-.auth-page { min-height: 70vh; display: grid; place-items: center; }.auth-card { width: min(100%, 460px); padding: 32px; border: 1px solid var(--color-border, #e5e7eb); border-radius: 24px; background: var(--color-surface, #fff); box-shadow: 0 15px 40px rgba(15,23,42,.08); }.auth-eyebrow { color: var(--color-primary, #1f6f5b); font-weight: 700; }.auth-description, .auth-demo-note { color: var(--color-text-soft, #667085); }.auth-form { display: grid; gap: 16px; margin-top: 24px; }.field { display: grid; gap: 7px; font-weight: 600; }.auth-error { color: #b42318; }.btn-full { width: 100%; }
+/* أصناف مشتركة: تستخدمها صفحات الحجز والطابور ولوحة الأدمن أيضاً، فلا تغيّرها لأجل صفحة الدخول */
+.field { display: grid; gap: 7px; font-weight: 600; }
+.auth-error { color: #b42318; }
+.btn-full { width: 100%; }
+
+/* صفحة الدخول: كرت مقسوم، النموذج في جهة وصورة جبال حائل في الجهة الثانية */
+.auth-page { display: grid; place-items: center; padding-inline: 16px; padding-bottom: 44px; }
+.auth-card { width: min(100%, 940px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; border: 1px solid var(--color-line); border-radius: 24px; background: var(--color-card); box-shadow: var(--shadow-card); }
+
+.auth-form-side { display: flex; flex-direction: column; justify-content: center; padding: 48px 44px; }
+.auth-form-side h1 { margin-bottom: 8px; font-size: 2rem; }
+.auth-description, .auth-help { color: var(--color-text-soft); }
+.auth-form { display: grid; gap: 16px; margin-top: 28px; }
+.auth-help { margin-top: 18px; text-align: center; font-size: .9rem; }
+
+/* كلمة المرور وزر إظهارها داخل نفس الخانة */
+.auth-password { position: relative; }
+.auth-password .input { padding-inline-end: 78px; }
+.auth-password button { position: absolute; top: 50%; inset-inline-end: 8px; transform: translateY(-50%); padding: 6px 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-gold-deep); font: inherit; font-size: .8rem; font-weight: 800; cursor: pointer; }
+.auth-password button:hover { background: rgba(215, 166, 66, .14); }
+[data-theme='dark'] .auth-password button { color: var(--color-gold-light); }
+[data-theme='dark'] .auth-error { color: #fda29b; }
+
+.auth-photo { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 540px; padding: 34px; color: #fff; isolation: isolate; }
+.auth-photo img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 68% center; }
+.auth-photo::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(10, 15, 19, .88), rgba(10, 15, 19, .1) 62%); }
+.auth-photo strong { font-size: 1.7rem; }
+.auth-photo strong span { color: var(--color-gold-light); }
+.auth-photo p { margin-top: 6px; color: rgba(255, 255, 255, .84); }
+/* اسم المصوّر: القص يخفي توقيعه الموجود في طرف الصورة */
+.auth-credit { position: absolute; top: 14px; inset-inline-end: 16px; color: rgba(255, 255, 255, .6); font-size: .7rem; }
+
+/* الجوال: الصورة شريط فوق النموذج */
+@media (max-width: 760px) {
+  .auth-card { grid-template-columns: minmax(0, 1fr); max-width: 460px; }
+  .auth-photo { order: -1; min-height: 170px; padding: 20px 22px; }
+  .auth-photo strong { font-size: 1.35rem; }
+  .auth-photo p { font-size: .9rem; }
+  .auth-form-side { padding: 28px 22px; }
+}

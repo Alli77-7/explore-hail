@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../hooks/useLanguage';
 import { getCurrentRole, homePathForRole, isAuthenticated, signIn, SignInError } from '../../services/auth';
+import heroImage from '../../assets/images/branding/hail-hero.jpg';
 import './auth.css';
 
 type Pick = (en: string, ar: string) => string;
@@ -19,11 +20,12 @@ const signInMessage = (error: unknown, pick: Pick) => {
 };
 
 export default function LoginPage() {
-  const { pick } = useLanguage();
+  const { pick, t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   if (isAuthenticated()) return <Navigate to={homePathForRole(getCurrentRole())} replace />;
@@ -40,16 +42,41 @@ export default function LoginPage() {
     navigate(from || homePathForRole(role), { replace: true });
   };
 
-  return <section className="auth-page page-container"><div className="auth-card">
-    <p className="auth-eyebrow">Explore Hail</p>
-    <h1>{pick('Sign in', 'تسجيل الدخول')}</h1>
-    <p className="auth-description">{pick('Sign in to your establishment dashboard.', 'سجّل الدخول إلى لوحة منشأتك.')}</p>
-    <form className="auth-form" onSubmit={submit}>
-      <label className="field"><span>{pick('Username', 'اسم المستخدم')}</span><input className="input" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" required /></label>
-      <label className="field"><span>{pick('Password', 'كلمة المرور')}</span><input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>
-      {error && <p className="auth-error">{error}</p>}
-      <button className="btn btn-primary btn-full" type="submit" disabled={loading}>{loading ? pick('Signing in...', 'جارٍ الدخول...') : pick('Sign in', 'دخول')}</button>
-    </form>
-    <p className="auth-demo-note">{pick('Forgot your details? Contact the Explore Hail team.', 'نسيت بياناتك؟ تواصل مع إدارة استكشف حائل.')}</p>
-  </div></section>;
+  return (
+    <section className="auth-page page-container">
+      <div className="auth-card">
+        <div className="auth-form-side">
+          <h1>{pick('Sign in', 'تسجيل الدخول')}</h1>
+          <p className="auth-description">{pick('For establishments and platform admins.', 'للمنشآت وإدارة المنصة.')}</p>
+
+          <form className="auth-form" onSubmit={submit}>
+            <label className="field">
+              <span>{pick('Username', 'اسم المستخدم')}</span>
+              <input className="input" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required />
+            </label>
+            <div className="field">
+              <span><label htmlFor="login-password">{pick('Password', 'كلمة المرور')}</label></span>
+              <div className="auth-password">
+                <input id="login-password" className="input" type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" autoCapitalize="none" spellCheck={false} required />
+                <button type="button" aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>
+                  {showPassword ? pick('Hide', 'إخفاء') : pick('Show', 'إظهار')}
+                </button>
+              </div>
+            </div>
+            {error && <p className="auth-error" role="alert">{error}</p>}
+            <button className="btn btn-primary btn-full" type="submit" disabled={loading}>{loading ? pick('Signing in...', 'جارٍ الدخول...') : pick('Sign in', 'دخول')}</button>
+          </form>
+
+          <p className="auth-help">{pick('Forgot your details? Contact the Explore Hail team.', 'نسيت بياناتك؟ تواصل مع إدارة استكشف حائل.')}</p>
+        </div>
+
+        <div className="auth-photo">
+          <img src={heroImage} alt="" />
+          <small className="auth-credit" dir="ltr">© Duhim Alduhim</small>
+          <strong><span aria-hidden="true">⌖</span> {t('brand')}</strong>
+          <p>{t('footerTagline')}</p>
+        </div>
+      </div>
+    </section>
+  );
 }

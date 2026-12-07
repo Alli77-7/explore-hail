@@ -155,10 +155,22 @@ export default function Navbar() {
           }}
           aria-label={signedIn ? (lang === 'ar' ? 'لوحة التحكم' : 'Dashboard') : (lang === 'ar' ? 'تسجيل الدخول' : 'Sign in')}
         >
+          {/* مسجّل: أربعة مربعات (لوحة التحكم). غير مسجّل: سهم الدخول */}
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-            <path d="m10 17 5-5-5-5" />
-            <path d="M15 12H3" />
+            {signedIn ? (
+              <>
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </>
+            ) : (
+              <>
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                <path d="m10 17 5-5-5-5" />
+                <path d="M15 12H3" />
+              </>
+            )}
           </svg>
           <span>{signedIn ? (lang === 'ar' ? 'لوحة التحكم' : 'Dashboard') : (lang === 'ar' ? 'تسجيل الدخول' : 'Sign in')}</span>
         </button>

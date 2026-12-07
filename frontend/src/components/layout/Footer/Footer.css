@@ -1,18 +1,22 @@
+/* فوتر نحيف في سطر واحد. أطرافه على نفس خط محتوى الصفحات (.container في globals.css) */
 .footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 30px 7%;
+  gap: 12px 24px;
+  padding: 12px max(24px, calc((100% - var(--container-width)) / 2 + 24px));
   color: #fff;
   background: var(--color-footer);
   border-top: 1px solid rgba(215, 166, 66, 0.16);
 }
 
+/* اسم المنصة والعبارة جنب بعض */
 .footer > div {
-  display: grid;
-  gap: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
 }
 
 .footer small {
@@ -33,15 +37,15 @@
 .footer-partner {
   display: flex;
   align-items: center;
-  padding-block: 4px;
+  padding-block: 2px;
   opacity: 0.85;
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 /* فاصل رفيع بين الشعارين */
 .footer-partner + .footer-partner {
-  margin-inline-start: 28px;
-  padding-inline-start: 28px;
+  margin-inline-start: 22px;
+  padding-inline-start: 22px;
   border-inline-start: 1px solid rgba(255, 255, 255, 0.28);
 }
 
@@ -60,22 +64,21 @@
 .footer-partner img {
   display: block;
   width: auto;
-  height: 44px;
+  height: 36px;
 }
 
+/* الجوال: كل شيء في النص */
 @media (max-width: 600px) {
   .footer {
     flex-direction: column;
-    align-items: flex-start;
+    padding-block: 16px;
+    padding-inline: 16px;
+    text-align: center;
   }
 
-  .footer-partner img {
-    height: 38px;
-  }
-
-  .footer-partner + .footer-partner {
-    margin-inline-start: 20px;
-    padding-inline-start: 20px;
+  .footer > div {
+    flex-direction: column;
+    align-items: center;
   }
 }
 

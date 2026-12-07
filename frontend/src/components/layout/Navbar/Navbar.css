@@ -677,6 +677,21 @@
   }
 }
 
+/* Just above the phone menu the full links are tight: shrink them so the brand stays on one line. */
+@media (min-width: 861px) and (max-width: 940px) {
+  .desktop-navigation > button {
+    padding-inline: 6px;
+  }
+
+  .navbar-logo {
+    font-size: 16px;
+  }
+
+  .navbar-logo b {
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 860px) {
   .navbar {
     grid-template-columns: 1fr auto;
@@ -745,18 +760,18 @@
   .mobile-navigation {
     padding: 15px;
   }
+}
 
-  /* No room on a phone bar: "Track booking" moves into the menu so the menu button stays on screen. */
+/* No room on a narrow bar: "Track booking" is also in the menu, so the menu button stays on screen. */
+@media (max-width: 620px) {
   .navbar-track-link {
     display: none;
   }
 }
 
-@media (max-width: 380px) {
+/* Phones: the sign-in / dashboard button keeps its icon only, so the brand stays on one line. */
+@media (max-width: 460px) {
   .navbar-logo b {
-    max-width: 130px;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
@@ -769,9 +784,30 @@
     justify-content: center;
     padding: 6px;
   }
+}
 
+@media (max-width: 380px) {
   .mobile-navigation section > div {
     grid-template-columns: 1fr;
+  }
+
+  /* Small phones: only the other language is offered (the current one is already on screen). */
+  .navbar .lang-switcher button.active {
+    display: none;
+  }
+}
+
+@media (max-width: 340px) {
+  .navbar {
+    padding-inline: 10px 5px;
+  }
+
+  .navbar-logo {
+    font-size: 15px;
+  }
+
+  .navbar-logo-mark {
+    font-size: 19px;
   }
 }
 
