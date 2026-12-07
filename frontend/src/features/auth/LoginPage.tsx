@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../hooks/useLanguage';
 import { getCurrentRole, homePathForRole, isAuthenticated, signIn, SignInError } from '../../services/auth';
 import heroImage from '../../assets/images/branding/hail-hero.jpg';
+import { BrandLockup } from '../../components/ui/BrandMark/BrandMark';
 import './auth.css';
 
 type Pick = (en: string, ar: string) => string;
@@ -71,9 +72,9 @@ export default function LoginPage() {
         </div>
 
         <div className="auth-photo">
-          <img src={heroImage} alt="" />
+          <img className="auth-photo-bg" src={heroImage} alt="" />
           <small className="auth-credit" dir="ltr">© Duhim Alduhim</small>
-          <strong><span aria-hidden="true">⌖</span> {t('brand')}</strong>
+          <BrandLockup className="auth-logo" label={t('brand')} />
           <p>{t('footerTagline')}</p>
         </div>
       </div>

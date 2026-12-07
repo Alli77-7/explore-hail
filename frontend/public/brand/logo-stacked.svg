@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="3.48 24.89 333.03 294.69" width="333.03" height="294.69" role="img" aria-label="Explore Hail — استكشف حائل">
+<g transform="translate(96.4 0) scale(2.3)">
+<g transform="translate(0 1)">
+<g fill="none" stroke="#B5532F" stroke-width="2.72" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M12 25 L15 30 H40 L45 21 L52 25"/>
+<path d="M18 30 L16 43 M23 30 V43 M36 30 V43 M40 30 L42 43"/>
+<path d="M44 21 Q41 3 19 18"/>
+<path d="M6 54 H18 L24 48.5 L30 54 H34 L40 48.5 L46 54 H58"/>
+</g>
+</g>
+</g>
+<g transform="translate(0 181)">
+<g transform="translate(-118 6)">
+<g fill="none" stroke="#1E1B18" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M452 0 L452 60"/>
+<path d="M436 42 L436 60 L246 60 L246 46"/>
+<path d="M422 42 L422 60"/>
+<path d="M408 42 L408 60"/>
+<path d="M390 42 L390 60"/>
+<path d="M332 42 L332 60"/>
+<path d="M318 42 L318 60"/>
+<path d="M304 42 L304 60"/>
+<path d="M350 6 L370 6 L370 60"/>
+<circle cx="278" cy="50" r="10"/>
+</g>
+<rect x="381.8" y="29.8" width="6.4" height="6.4" fill="#1E1B18"/>
+<rect x="391.8" y="29.8" width="6.4" height="6.4" fill="#1E1B18"/>
+<rect x="308.8" y="29.8" width="6.4" height="6.4" fill="#1E1B18"/>
+<rect x="320.8" y="29.8" width="6.4" height="6.4" fill="#1E1B18"/>
+<rect x="314.8" y="19.8" width="6.4" height="6.4" fill="#1E1B18"/>
+<rect x="274.8" y="27.8" width="6.4" height="6.4" fill="#1E1B18"/>
+<g fill="none" stroke="#1E1B18" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M198 30 L220 30 L204 60 L186 60 L186 0"/>
+<path d="M168 42 L168 60 L148 60"/>
+<path d="M148 0 L148 74 L124 74 L124 62"/>
+<path d="M173 21 L165 27 L173 33"/>
+</g>
+</g>
+<g transform="translate(6 112)">
+<g fill="none" stroke="#1E1B18" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M18 0 H0 V24 H18 M0 12 H14" transform="translate(0.00 0)"/>
+<path d="M0 0 L18 24 M18 0 L0 24" transform="translate(30.84 0)"/>
+<path d="M0 24 V0 H9 A6 6 0 0 1 9 12 H0" transform="translate(61.69 0)"/>
+<path d="M0 0 V24 H16" transform="translate(89.53 0)"/>
+<circle cx="130.38" cy="12" r="12"/>
+<path d="M0 24 V0 H9 A6 6 0 0 1 9 12 H0 M9 12 L16 24" transform="translate(155.22 0)"/>
+<path d="M18 0 H0 V24 H18 M0 12 H14" transform="translate(184.07 0)"/>
+<path d="M0 0 V24 M18 0 V24 M0 12 H18" transform="translate(235.47 0)"/>
+<path d="M0 24 L10 0 L20 24 M4.6 15 H15.4" transform="translate(266.31 0)"/>
+<path d="M0 0 V24" transform="translate(299.16 0)"/>
+<path d="M0 0 V24 H16" transform="translate(312.00 0)"/>
+</g>
+</g>
+</g>
+</svg>

@@ -1,5 +1,6 @@
 // الفوتر أسفل كل الصفحات
 import { useLanguage } from '../../../hooks/useLanguage';
+import { BrandLockup } from '../../ui/BrandMark/BrandMark';
 import './Footer.css';
 
 export default function Footer() {
@@ -8,7 +9,7 @@ export default function Footer() {
   return (
     <footer className="footer">
       <div>
-        <b><span className="footer-mark">⌖</span> {t('brand')}</b>
+        <BrandLockup className="footer-logo" label={t('brand')} />
         <small>{t('footerTagline')}</small>
       </div>
       <nav className="footer-partners" aria-label={t('footerPartnersLabel')}>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="3.5 3.5 333.01 135.03" width="333.01" height="135.03" role="img" aria-label="Explore Hail — استكشف حائل">
+<g transform="translate(-118 6)">
+<g fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M452 0 L452 60"/>
+<path d="M436 42 L436 60 L246 60 L246 46"/>
+<path d="M422 42 L422 60"/>
+<path d="M408 42 L408 60"/>
+<path d="M390 42 L390 60"/>
+<path d="M332 42 L332 60"/>
+<path d="M318 42 L318 60"/>
+<path d="M304 42 L304 60"/>
+<path d="M350 6 L370 6 L370 60"/>
+<circle cx="278" cy="50" r="10"/>
+</g>
+<rect x="381.8" y="29.8" width="6.4" height="6.4" fill="#FFFFFF"/>
+<rect x="391.8" y="29.8" width="6.4" height="6.4" fill="#FFFFFF"/>
+<rect x="308.8" y="29.8" width="6.4" height="6.4" fill="#FFFFFF"/>
+<rect x="320.8" y="29.8" width="6.4" height="6.4" fill="#FFFFFF"/>
+<rect x="314.8" y="19.8" width="6.4" height="6.4" fill="#FFFFFF"/>
+<rect x="274.8" y="27.8" width="6.4" height="6.4" fill="#FFFFFF"/>
+<g fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M198 30 L220 30 L204 60 L186 60 L186 0"/>
+<path d="M168 42 L168 60 L148 60"/>
+<path d="M148 0 L148 74 L124 74 L124 62"/>
+<path d="M173 21 L165 27 L173 33"/>
+</g>
+</g>
+<g transform="translate(6 112)">
+<g fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M18 0 H0 V24 H18 M0 12 H14" transform="translate(0.00 0)"/>
+<path d="M0 0 L18 24 M18 0 L0 24" transform="translate(30.84 0)"/>
+<path d="M0 24 V0 H9 A6 6 0 0 1 9 12 H0" transform="translate(61.69 0)"/>
+<path d="M0 0 V24 H16" transform="translate(89.53 0)"/>
+<circle cx="130.38" cy="12" r="12"/>
+<path d="M0 24 V0 H9 A6 6 0 0 1 9 12 H0 M9 12 L16 24" transform="translate(155.22 0)"/>
+<path d="M18 0 H0 V24 H18 M0 12 H14" transform="translate(184.07 0)"/>
+<path d="M0 0 V24 M18 0 V24 M0 12 H18" transform="translate(235.47 0)"/>
+<path d="M0 24 L10 0 L20 24 M4.6 15 H15.4" transform="translate(266.31 0)"/>
+<path d="M0 0 V24" transform="translate(299.16 0)"/>
+<path d="M0 0 V24 H16" transform="translate(312.00 0)"/>
+</g>
+</g>
+</svg>

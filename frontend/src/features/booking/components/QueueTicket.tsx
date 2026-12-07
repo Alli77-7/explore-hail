@@ -6,6 +6,7 @@ import { forgetTicket, getTicketStatus, leaveQueue, type SavedTicket } from '../
 import { alertTurn } from '../../../utils/turnAlert';
 import { enablePush, getAlertConfig, pushState, type PushState } from '../../../services/guestAlerts';
 import { groupsWord, peoplePhrase, waitPhrase } from '../../../utils/queueText';
+import { BrandLockup } from '../../../components/ui/BrandMark/BrandMark';
 import './queueTicket.css';
 
 const REFRESH_MS = 15000;
@@ -117,6 +118,7 @@ export default function QueueTicket({ ticket, onClose }: { ticket: SavedTicket; 
 
   return (
     <section className={`queue-ticket is-${state}`} aria-live="polite">
+      <BrandLockup className="queue-ticket-brand" label={t('brand')} />
       <header className="queue-ticket-head">
         <div>
           <small>{t(active ? 'ticketTitle' : 'ticketDone')}</small>

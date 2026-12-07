@@ -15,16 +15,16 @@
 .footer > div {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 14px;
+  align-items: center;
+  gap: 6px 18px;
 }
 
 .footer small {
   color: #aeb8c7;
 }
 
-.footer-mark {
-  color: var(--color-gold-light);
+.footer-logo {
+  height: 42px;
 }
 
 /* شعارا رؤية 2030 وعام الذكاء الاصطناعي: SVG أبيض، كل واحد برابطه */
