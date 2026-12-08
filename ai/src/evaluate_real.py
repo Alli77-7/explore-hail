@@ -3,10 +3,10 @@
     ai\\.venv\\Scripts\\python -m src.evaluate_real          (run from the ai folder)
 
 Reads ai/dataset/real/labels.json and the photos in ai/dataset/real/img/ (kept off GitHub:
-they are photos from @ThamudicB, used with the owner's permission for this project only).
-Each box is one letter, labelled by matching the post's published reading to the Hail chart.
-None of these letters is used for training, so this is the honest test of the model on
-real rock. Prints the result and writes ai/models/real_report.json.
+used with each owner's permission or under an open license; see the README).
+Each box is one letter. The current model was fine-tuned on these letters
+(src/finetune_real.py), so this number is not a fair test; `finetune_real --cv` is.
+Prints the result and writes ai/models/real_report.json.
 """
 import json
 from collections import Counter
