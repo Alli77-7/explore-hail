@@ -36,7 +36,7 @@ learned, not how the model does on photos of real carvings.
 
 ### Real letters (fine-tuning and a fair test)
 
-115 letters cut from real photos of inscriptions, in `ai/dataset/real/` (not in git: the
+148 letters cut from real photos of inscriptions, in `ai/dataset/real/` (not in git: the
 folder is ignored, so these steps run only where it has been copied). `labels.json` there
 gives each letter's box; `posts.json` lists every source and its permission or license.
 
@@ -46,10 +46,12 @@ gives each letter's box; `posts.json` lists every source and its permission or l
 | سعيد بن فايز السعيد، «نقوش ثمودية من تيماء»، مجلة جامعة الملك سعود م17 (2004) | 14 | the author |
 | سليمان الذييب، «قراءات 9»، مركز الملك فيصل للبحوث والدراسات الإسلامية (2017) | 21 | the author and the centre; only inscriptions the book credits to the author's own work |
 | Wikimedia Commons, Richard Mortel, Jubbah rock art site | 8 | open license CC BY 2.0 |
+| photos from the project owner: their own, and others' shared with them | 33 | the owner; for photos by others, each photographer agreed to their use for training |
 
 Letters from X posts and books are labelled by matching the published reading to the Hail
 chart, and only where the letter was certain. The Commons photos have no published reading,
-so only letters whose shape is unambiguous on the chart are labelled there.
+and nor do the project owner's photos, so there only letters whose shape is unambiguous on
+the chart are labelled.
 
 `src/finetune_real.py` trains the synthetic model a little further on these letters (each
 repeated and changed at random, mixed with synthetic images so the drawn shapes are kept):
@@ -64,11 +66,11 @@ in test, five times over. Result for the model now in `models/resnet18_best.pth`
 
 | | Synthetic-only model | Fine-tuned (current) |
 |---|---|---|
-| Real letters, right first guess | 46 / 115 (40%) | 69 / 115 (60%) |
-| Real letters, right in top 3 | 70 / 115 (61%) | 88 / 115 (77%) |
-| Synthetic test set | 89.0% | 87.2% |
+| Real letters, right first guess | 63 / 148 (43%) | 95 / 148 (64%) |
+| Real letters, right in top 3 | 91 / 148 (61%) | 115 / 148 (78%) |
+| Synthetic test set | 89.0% | 87.3% |
 
-It still mixes up ع with ج and ق with ي, and has not learnt س or ن from real photos; some
+It still mixes up ع with ج and ل with ب and د, and has not learnt س, ن or خ from real photos; some
 letters have only one or two real examples, so these numbers move as letters are added.
 The synthetic-only model is kept locally as `models/resnet18_v3_backup.pth` (not in git;
 it is also in git history).
