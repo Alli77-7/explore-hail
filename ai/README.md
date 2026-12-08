@@ -34,20 +34,47 @@ All training images are synthetic, made by `src/build_dataset.py` (1000 per clas
 Test accuracy is on images from the same program, so it says how well the shapes were
 learned, not how the model does on photos of real carvings.
 
-### Real letters (test only)
+### Real letters (fine-tuning and a fair test)
 
-`src/evaluate_real.py` tests the model on letters cut from real photos of inscriptions:
+115 letters cut from real photos of inscriptions, in `ai/dataset/real/` (not in git: the
+folder is ignored, so these steps run only where it has been copied). `labels.json` there
+gives each letter's box; `posts.json` lists every source and its permission or license.
+
+| Source | Letters | Permission |
+|---|---|---|
+| X: @ThamudicB (مشاري العنزي), @Alsarem_15 (ممدوح الفاضل), @Meshari_0000 (مشاري النشمي), @falah1alnze (فلاح العنزي) | 72 | each owner, for this project; only their own photos, none credited to another photographer, book or site |
+| سعيد بن فايز السعيد، «نقوش ثمودية من تيماء»، مجلة جامعة الملك سعود م17 (2004) | 14 | the author |
+| سليمان الذييب، «قراءات 9»، مركز الملك فيصل للبحوث والدراسات الإسلامية (2017) | 21 | the author and the centre; only inscriptions the book credits to the author's own work |
+| Wikimedia Commons, Richard Mortel, Jubbah rock art site | 8 | open license CC BY 2.0 |
+
+Letters from X posts and books are labelled by matching the published reading to the Hail
+chart, and only where the letter was certain. The Commons photos have no published reading,
+so only letters whose shape is unambiguous on the chart are labelled there.
+
+`src/finetune_real.py` trains the synthetic model a little further on these letters (each
+repeated and changed at random, mixed with synthetic images so the drawn shapes are kept):
 
 ```powershell
-.venv\Scripts\python -m src.evaluate_real          # models/real_report.json
+.venv\Scripts\python -m src.finetune_real --cv --base models\resnet18_v3_backup.pth   # fair test, ~1.5 h
+.venv\Scripts\python -m src.finetune_real --final --base models\resnet18_v3_backup.pth # writes models\resnet18_finetuned.pth
 ```
 
-The photos are from the X account @ThamudicB (مشاري العنزي), used with his permission for
-this project; only his own photos, none credited to another photographer, book or site.
-They are not in git (`ai/dataset/real/` is ignored), so this test runs only where the
-folder has been copied. `labels.json` there gives each letter's box, labelled by matching
-the post's published reading to the Hail chart, and only where the letter was certain.
-None of these letters is used for training.
+The fair test keeps every source (one X post, one book, one rock) wholly in train or wholly
+in test, five times over. Result for the model now in `models/resnet18_best.pth`:
+
+| | Synthetic-only model | Fine-tuned (current) |
+|---|---|---|
+| Real letters, right first guess | 46 / 115 (40%) | 69 / 115 (60%) |
+| Real letters, right in top 3 | 70 / 115 (61%) | 88 / 115 (77%) |
+| Synthetic test set | 89.0% | 87.2% |
+
+It still mixes up ع with ج and ق with ي, and has not learnt س or ن from real photos; some
+letters have only one or two real examples, so these numbers move as letters are added.
+The synthetic-only model is kept locally as `models/resnet18_v3_backup.pth` (not in git;
+it is also in git history).
+
+`src/evaluate_real.py` runs the current model on all real letters. Since the current model
+was trained on them, that number is not a fair test; use `finetune_real --cv` for that.
 
 ## Setup and training (Windows, CPU)
 

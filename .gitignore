@@ -57,3 +57,4 @@ backend/uploads/attractions-img/attraction-*
 # Real inscription photos used with permission from @ThamudicB (Mishari Al-Anazi): kept off GitHub
 ai/dataset/real/
 ai/models/real_report.json
+ai/models/real_cv.json
