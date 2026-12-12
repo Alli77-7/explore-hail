@@ -1,0 +1,19 @@
+# يخص بناء الواجهة (frontend/Dockerfile) والباك اند (backend/Dockerfile): سياقهم مجلد المشروع كله.
+# نستثني كل شي ما يحتاجانه عشان السياق يبقى صغير وسريع
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/.env
+**/.env.*
+!**/.env.example
+**/dist
+# صور رفعها أحد أثناء التجربة المحلية (مو جزء من المشروع)
+backend/uploads/services/provider-*
+backend/uploads/attractions-img/attraction-*
+backend/test
+backend/.vapid.json
+ai
+agent-aja/agent
+agent-aja/demo
+agent-aja/mcp

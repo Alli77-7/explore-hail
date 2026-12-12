@@ -1,0 +1,124 @@
+# تشغيل المشروع كله بأمر واحد (للتجربة على جهازك قبل الرفع، ويصلح أيضًا لسيرفر VPS):
+#
+#   1) انسخ .env.example إلى .env واملأ القيم
+#   2) docker compose up -d --build
+#   3) (مرة وحدة) docker compose run --rm backend npm run seed     <- المعالم والخدمات وحسابات الدخول
+#   4) افتح http://localhost:8080
+#
+# المنفذ الوحيد المفتوح للخارج هو منفذ الموقع (web). الباقي على شبكة داخلية.
+name: explore-hail
+
+services:
+  # قاعدة البيانات. أول تشغيل ينفّذ database/schema.sql لإنشاء الجداول الأساسية،
+  # والباك اند يكمل باقي الجداول لما يشتغل (ensureSchema)
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: explore_hail
+      MYSQL_USER: explore
+      MYSQL_PASSWORD: ${DB_PASSWORD:?ضع DB_PASSWORD في ملف .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u explore -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      DATABASE_MODE: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: explore_hail
+      DB_USER: explore
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?ضع JWT_SECRET في ملف .env}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:8080}
+      # Caddy وسيط واحد قدام الباك اند
+      TRUST_PROXY: "1"
+      # الباك اند في الإنتاج يحوّل http إلى https بنفسه. هنا التشفير ينتهي قبل Caddy (أو ما فيه تشفير محليًا)،
+      # فالباك اند يشوف http دائمًا وسيحوّل بلا نهاية. نوقف التحويل عنده، وCaddy يضيف ترويسة HSTS بدله
+      FORCE_HTTPS: "false"
+      # الكوكي Secure افتراضيًا. على http://localhost المتصفح يقبله، وعلى عنوان http ثاني ضع false
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # الخدمات الداخلية
+      AI_SERVICE_URL: http://ai:8000
+      AJA_AGENT_URL: http://aja:8100
+      # المخطط الذكي (Groq)
+      AI_API_KEY: ${GROQ_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-openai/gpt-oss-20b}
+      # اختيارية: اتركها فاضية لو ما تحتاجها
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-console}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # كلمات سر الحسابات اللي ينشئها `npm run seed` (8 أحرف على الأقل). لو فاضية تنولّد عشوائية وتنطبع مرة وحدة
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_FLOX_PASSWORD: ${SEED_FLOX_PASSWORD:-}
+      SEED_ROGA_PASSWORD: ${SEED_ROGA_PASSWORD:-}
+      SEED_HOTEL_PASSWORD: ${SEED_HOTEL_PASSWORD:-}
+      SEED_MILLENNIUM_PASSWORD: ${SEED_MILLENNIUM_PASSWORD:-}
+    volumes:
+      - uploads:/app/uploads
+
+  # قارئ الحروف الثمودية
+  ai:
+    build: ./ai
+    restart: unless-stopped
+
+  # أدوات أجا: تقرأ المعالم والخدمات من الباك اند
+  mcp:
+    build: ./agent-aja/mcp
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      EH_API_URL: http://backend:3000
+
+  # وكيل أجا (المساعد)
+  aja:
+    build: ./agent-aja/agent
+    restart: unless-stopped
+    depends_on:
+      - mcp
+    environment:
+      LLM_API_KEY: ${GROQ_API_KEY:-}
+      LLM_BASE_URL: https://api.groq.com/openai/v1
+      LLM_MODEL: ${AI_MODEL:-openai/gpt-oss-20b}
+      MCP_URL: http://mcp:9000/mcp
+      # زوار الموقع سياح بدون حسابات، فأجا لازم تقبل غير المسجّلين. للحصر على المسجّلين فقط ضع false
+      AJA_ALLOW_ANONYMOUS: ${AJA_ALLOW_ANONYMOUS:-true}
+
+  # الواجهة + Caddy. هذا الوحيد اللي ينفتح للخارج
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: http://backend:3000
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+
+volumes:
+  db-data:
+  uploads:

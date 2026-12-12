@@ -7,6 +7,7 @@ instead of from memory. Tools that change data (bookings) are not here yet.
   python explore_hail_mcp.py            serves http://127.0.0.1:9000/mcp
   EH_API_URL   where the backend answers   (default http://127.0.0.1:3000)
   EH_MCP_PORT  this server's port          (default 9000)
+  EH_MCP_HOST  the address it listens on   (default 127.0.0.1; 0.0.0.0 inside a container)
 
 Then in agent/.env:  MCP_URL=http://127.0.0.1:9000/mcp
 """
@@ -20,6 +21,7 @@ from mcp.types import ToolAnnotations
 
 API = os.getenv("EH_API_URL", "http://127.0.0.1:3000").rstrip("/")
 PORT = int(os.getenv("EH_MCP_PORT", "9000"))
+HOST = os.getenv("EH_MCP_HOST", "127.0.0.1")
 MAX_ITEMS = 10
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 
@@ -136,4 +138,4 @@ async def explain_platform() -> str:
 
 
 if __name__ == "__main__":
-    mcp.run("streamable-http", host="127.0.0.1", port=PORT)
+    mcp.run("streamable-http", host=HOST, port=PORT)
