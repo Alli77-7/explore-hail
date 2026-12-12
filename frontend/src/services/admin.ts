@@ -76,6 +76,18 @@ const arabicErrors: Record<string, string> = {
   'Failed to delete provider': 'تعذّر حذف المنشأة، حاول مرة ثانية.',
   'Failed to load providers': 'تعذّر تحميل المنشآت.',
   'Failed to upload provider image': 'تعذّر رفع الصورة، حاول مرة ثانية.',
+  'Failed to load the photos': 'تعذّر تحميل الصور.',
+  'Failed to save the photo': 'تعذّر حفظ التعليم، حاول مرة ثانية.',
+  'Failed to delete the photo': 'تعذّر حذف الصورة، حاول مرة ثانية.',
+  'Failed to delete the photos': 'تعذّر حذف الصور، حاول مرة ثانية.',
+  'Failed to save the setting': 'تعذّر حفظ المدة، حاول مرة ثانية.',
+  'Photo not found': 'الصورة غير موجودة، ربما حُذفت. حدّث الصفحة.',
+  'Failed to load the chats': 'تعذّر تحميل المحادثات.',
+  'Failed to load the chat': 'تعذّر فتح المحادثة.',
+  'Failed to delete the chat': 'تعذّر حذف المحادثة، حاول مرة ثانية.',
+  'Failed to delete the chats': 'تعذّر حذف المحادثات، حاول مرة ثانية.',
+  'Chat not found': 'المحادثة غير موجودة، ربما حُذفت. حدّث الصفحة.',
+  'Keep days must be a whole number from 1 to 3650': 'المدة لازم تكون عددًا صحيحًا من 1 إلى 3650 يومًا.',
 };
 // A few server messages read better reworded for the person using the page.
 const friendlyEnglish: Record<string, string> = {
@@ -237,15 +249,86 @@ export async function getActivityLog(): Promise<ActivityEntry[]> {
 // ───── الذكاء الاصطناعي (backend/src/aiStats.js) ─────
 export type AiRequest = {
   id: number; ok: 0 | 1;
-  reason: string | null; // سبب الفشل بكلمة، مثل key أو timeout
+  reason: string | null; // سبب الفشل بكلمة، مثل key أو unreadable
   durationMs: number;
   time: number; // بالثواني
 };
 export type AiServiceStats = { total: number; failed: number; recent: AiRequest[] };
-export type AiStatus = { planner: AiServiceStats & { configured: boolean } };
+export type AiStatus = {
+  planner: AiServiceStats & { configured: boolean }; // configured: مفتاح المخطط موجود
+  reader: AiServiceStats & { reachable: boolean; modelLoaded: boolean }; // فحص مباشر لخدمة قراءة الحروف
+  aja: AiServiceStats & { reachable: boolean; model: string | null; mcp: string | null }; // فحص مباشر لخادم أجا
+};
 
 export async function getAiStatus(): Promise<AiStatus> {
   const response = await fetch('/api/admin/ai');
   if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, 'Failed to load the AI status'));
   return response.json();
 }
+
+// ───── صور قارئ الحروف (backend/src/readerPhotos.js) ─────
+export type ReaderLetter = { id: string; arabic: string; nameEn: string; nameAr: string; confidence: number };
+export type ReaderPhoto = {
+  id: number;
+  time: number; // بالثواني
+  prediction: { isLetter: boolean; best: ReaderLetter; alternatives: ReaderLetter[] };
+  wrong: boolean; // علّمها الأدمن «خطأ»
+  correctLetter: string | null; // الحرف الصحيح كما كتبه الأدمن
+};
+export type ReaderPhotos = { keepDays: number; total: number; photos: ReaderPhoto[] };
+
+const readerUrl = '/api/admin/ai/reader';
+export const readerPhotoImageUrl = (id: number) => `${readerUrl}/photos/${id}/image`;
+
+async function readerRequest<T>(url: string, init: RequestInit | undefined, fallback: string): Promise<T> {
+  const response = await fetch(readerUrl + url, init && { ...init, headers: headers() });
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, fallback));
+  return response.json();
+}
+
+export const getReaderPhotos = () => readerRequest<ReaderPhotos>('/photos', undefined, 'Failed to load the photos');
+
+export const markReaderPhoto = (id: number, wrong: boolean, correctLetter = '') =>
+  readerRequest<{ wrong: boolean; correctLetter: string | null }>(`/photos/${id}`, { method: 'PATCH', body: JSON.stringify({ wrong, correctLetter }) }, 'Failed to save the photo');
+
+export const deleteReaderPhoto = (id: number) =>
+  readerRequest<{ deleted: number }>(`/photos/${id}`, { method: 'DELETE' }, 'Failed to delete the photo');
+
+export const deleteAllReaderPhotos = () =>
+  readerRequest<{ deleted: number }>('/photos', { method: 'DELETE' }, 'Failed to delete the photos');
+
+// يحفظ المدة ويحذف فوراً ما فات منها
+export const saveReaderKeepDays = (keepDays: number) =>
+  readerRequest<{ keepDays: number; deleted: number }>('/settings', { method: 'PUT', body: JSON.stringify({ keepDays }) }, 'Failed to save the setting');
+
+// ───── محادثات أجا (backend/src/ajaChats.js) ─────
+export type AjaChat = {
+  id: string;
+  first: string; // أول رسالة من الزائر
+  messages: number;
+  time: number; // آخر رسالة، بالثواني
+  up: number; // تقييمات 👍
+  down: number; // تقييمات 👎
+};
+export type AjaChats = { keepDays: number; total: number; chats: AjaChat[] };
+export type AjaMessage = { id: number; role: 'user' | 'assistant'; content: string; rating: 'up' | 'down' | null; time: number };
+
+async function ajaRequest<T>(url: string, init: RequestInit | undefined, fallback: string): Promise<T> {
+  const response = await fetch(`/api/admin/ai/aja${url}`, init && { ...init, headers: headers() });
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, fallback));
+  return response.json();
+}
+
+export const getAjaChats = () => ajaRequest<AjaChats>('/chats', undefined, 'Failed to load the chats');
+
+export const getAjaChat = (id: string) =>
+  ajaRequest<{ messages: AjaMessage[] }>(`/chats/${encodeURIComponent(id)}`, undefined, 'Failed to load the chat').then((result) => result.messages);
+
+export const deleteAjaChat = (id: string) =>
+  ajaRequest<{ deleted: number }>(`/chats/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'Failed to delete the chat');
+
+export const deleteAllAjaChats = () => ajaRequest<{ deleted: number }>('/chats', { method: 'DELETE' }, 'Failed to delete the chats');
+
+// يحفظ المدة ويحذف فوراً ما فات منها
+export const saveAjaKeepDays = (keepDays: number) =>
+  ajaRequest<{ keepDays: number; deleted: number }>('/settings', { method: 'PUT', body: JSON.stringify({ keepDays }) }, 'Failed to save the setting');

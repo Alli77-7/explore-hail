@@ -134,6 +134,7 @@ async function startServer(port, extraEnv, onOutput, readyPath = '/', readyStatu
     const child = spawn(process.execPath, [path.join(__dirname, '../src/server.js')], {
         env: {
             ...process.env, DB_NAME: TEST_DB, PORT: String(port), DATABASE_MODE: 'mysql', NODE_ENV: 'test', GOOGLE_MAPS_API_KEY: '', AI_API_KEY: '',
+            COOKIE_SECURE: 'true', // fixed here so a developer's own backend/.env (e.g. false for phone tests) cannot change the result
             SMS_PROVIDER: 'console', PUSH_DRIVER: 'console', PHONE_VERIFY_IP_LIMIT: '1000', PUBLIC_SITE_URL: '', JWT_SECRET: TEST_JWT_SECRET,
             AI_SERVICE_URL: `http://127.0.0.1:${PORT + 7}`, // nothing listens there: no real AI service in tests
             ...extraEnv,
@@ -1094,6 +1095,11 @@ describe('Inscription letter recognition', () => {
             const chunks = [];
             req.on('data', chunk => chunks.push(chunk));
             req.on('end', () => {
+                // The admin's AI tab asks "are you running?" with a plain GET.
+                if (req.method === 'GET') {
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ status: 'running', model_loaded: true }));
+                }
                 received.push({ path: req.url, type: req.headers['content-type'], body: Buffer.concat(chunks) });
                 res.writeHead(aiStatus, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify(aiStatus === 200 ? { success: true, prediction } : { detail: 'nope' }));
@@ -1152,6 +1158,269 @@ describe('Inscription letter recognition', () => {
         const result = await predict(PORT, imageForm(pngBytes, 'image/png', 'letter.png'));
         assert.equal(result.status, 503);
         assert.equal(result.body.code, 'AI_UNAVAILABLE');
+    });
+
+    describe('seen from the admin AI tab', () => {
+        const readerStats = async (port) => {
+            const response = await fetch(`http://localhost:${port}/api/admin/ai`, { headers: { Cookie: `eh_session=${adminToken}` } });
+            return (await response.json()).reader;
+        };
+
+        test('readings are counted with a short reason, and the service status is live', async () => {
+            const before = await readerStats(PORT + 6);
+            assert.deepEqual([before.reachable, before.modelLoaded], [true, true], 'the fake service answers the status question');
+            assert.equal((await readerStats(PORT)).reachable, false, 'the main test server points at a port where nothing listens');
+
+            // A fresh server so the per-address limit of the block above does not interfere.
+            const counted = await startServer(PORT + 10, { AI_SERVICE_URL: `http://127.0.0.1:${AI_PORT}` });
+            try {
+                assert.equal((await predict(PORT + 10, imageForm(pngBytes, 'image/png', 'ok.png'))).status, 200);
+                aiStatus = 422;
+                try { assert.equal((await predict(PORT + 10, imageForm(pngBytes, 'image/png', 'bad.png'))).status, 400); } finally { aiStatus = 200; }
+                assert.equal((await predict(PORT + 10, imageForm(Buffer.from('<b>x</b>'), 'text/html', 'x.html'))).status, 400, 'refused before the AI service: not counted');
+                assert.equal((await predict(PORT, imageForm(pngBytes, 'image/png', 'down.png'))).status, 503);
+            } finally { counted.kill(); }
+
+            const after = await readerStats(PORT + 6);
+            assert.equal(after.total, before.total + 3);
+            assert.equal(after.failed, before.failed + 2);
+            assert.deepEqual(after.recent.slice(0, 3).map(item => [item.ok, item.reason]), [[0, 'unavailable'], [0, 'unreadable'], [1, null]]);
+        });
+    });
+
+    // The reader keeps each photo it read so the admin can look at it and mark the wrong ones.
+    describe('photos the admin can check', () => {
+        const PHOTO_PORT = PORT + 11;
+        const asAdmin = (method, url, body) => fetch(`http://localhost:${PHOTO_PORT}${url}`, {
+            method,
+            headers: { Cookie: `eh_session=${adminToken}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+            body: body ? JSON.stringify(body) : undefined,
+        });
+        const list = async () => (await asAdmin('GET', '/api/admin/ai/reader/photos')).json();
+        let photoServer;
+        before(async () => { photoServer = await startServer(PHOTO_PORT, { AI_SERVICE_URL: `http://127.0.0.1:${AI_PORT}` }); });
+        after(() => photoServer?.kill());
+
+        test('a photo is kept with the answer, and only an admin can see it', async () => {
+            await asAdmin('DELETE', '/api/admin/ai/reader/photos');
+            assert.equal((await predict(PHOTO_PORT, imageForm(pngBytes, 'image/png', 'letter.png'))).status, 200);
+            aiStatus = 422;
+            try { assert.equal((await predict(PHOTO_PORT, imageForm(pngBytes, 'image/png', 'bad.png'))).status, 400); } finally { aiStatus = 200; }
+
+            const { photos, total, keepDays } = await list();
+            assert.equal(total, 1, 'an unreadable photo is not kept');
+            assert.equal(keepDays, 100, 'the default keeping time');
+            assert.equal(photos[0].prediction.best.id, 'lam');
+            assert.equal(photos[0].wrong, false);
+
+            const image = await asAdmin('GET', `/api/admin/ai/reader/photos/${photos[0].id}/image`);
+            assert.equal(image.status, 200);
+            assert.equal(image.headers.get('content-type'), 'image/png');
+            assert.equal(image.headers.get('x-content-type-options'), 'nosniff');
+            assert.ok(Buffer.from(await image.arrayBuffer()).equals(pngBytes), 'the same bytes come back');
+
+            for (const url of ['/api/admin/ai/reader/photos', `/api/admin/ai/reader/photos/${photos[0].id}/image`]) {
+                assert.equal((await fetch(`http://localhost:${PHOTO_PORT}${url}`)).status, 401, 'no session, no photos');
+            }
+        });
+
+        test('the admin marks a reading wrong with the right letter, and can take it back', async () => {
+            const [photo] = (await list()).photos;
+            const marked = await asAdmin('PATCH', `/api/admin/ai/reader/photos/${photo.id}`, { wrong: true, correctLetter: ' ب ' });
+            assert.deepEqual(await marked.json(), { wrong: true, correctLetter: 'ب' });
+            assert.deepEqual((await list()).photos[0].correctLetter, 'ب');
+
+            assert.equal((await asAdmin('PATCH', `/api/admin/ai/reader/photos/${photo.id}`, { wrong: 'yes' })).status, 400);
+            assert.equal((await asAdmin('PATCH', '/api/admin/ai/reader/photos/999999', { wrong: true })).status, 404);
+
+            await asAdmin('PATCH', `/api/admin/ai/reader/photos/${photo.id}`, { wrong: false });
+            const back = (await list()).photos[0];
+            assert.deepEqual([back.wrong, back.correctLetter], [false, null]);
+        });
+
+        test('the keeping time is the admin\'s choice and old photos go, except the ones marked wrong', async () => {
+            await asAdmin('DELETE', '/api/admin/ai/reader/photos');
+            for (let i = 0; i < 3; i++) assert.equal((await predict(PHOTO_PORT, imageForm(pngBytes, 'image/png', `p${i}.png`))).status, 200);
+            const ids = (await list()).photos.map(item => item.id);
+            await asAdmin('PATCH', `/api/admin/ai/reader/photos/${ids[0]}`, { wrong: true });
+
+            // Two of them are 40 days old (one of those is marked wrong).
+            const connection = await mysql.createConnection({ ...dbConfig(), database: TEST_DB });
+            try { await connection.query('UPDATE reader_photos SET created_at = NOW() - INTERVAL 40 DAY WHERE id IN (?, ?)', [ids[0], ids[1]]); } finally { await connection.end(); }
+
+            for (const bad of [0, -5, 3651, 'abc', 1.5, null]) {
+                assert.equal((await asAdmin('PUT', '/api/admin/ai/reader/settings', { keepDays: bad })).status, 400, `keepDays ${bad}`);
+            }
+            const saved = await (await asAdmin('PUT', '/api/admin/ai/reader/settings', { keepDays: 30 })).json();
+            assert.deepEqual(saved, { keepDays: 30, deleted: 1 });
+            const left = await list();
+            assert.equal(left.keepDays, 30);
+            assert.deepEqual(left.photos.map(item => item.id).sort(), [ids[0], ids[2]].sort(), 'the old unmarked one is gone');
+        });
+
+        test('the admin can delete one photo or all of them', async () => {
+            const [first] = (await list()).photos;
+            assert.equal((await asAdmin('DELETE', `/api/admin/ai/reader/photos/${first.id}`)).status, 200);
+            assert.equal((await asAdmin('DELETE', `/api/admin/ai/reader/photos/${first.id}`)).status, 404);
+            const all = await (await asAdmin('DELETE', '/api/admin/ai/reader/photos')).json();
+            assert.ok(all.deleted >= 1);
+            assert.equal((await list()).total, 0);
+        });
+    });
+});
+
+// Aja, the assistant: its chat goes through the server, which keeps the messages for the admin.
+describe('Aja chats', () => {
+    const AGENT_PORT = PORT + 13;
+    const AJA_PORT = PORT + 14;
+    const DEAD_PORT = PORT + 15;
+    const http = require('node:http');
+    let fakeAgent;
+    let ajaServer;
+    let deadServer;
+    let agentStatus = 200;
+    let seen = [];
+    let replies = 0;
+    const url = (port, path) => `http://localhost:${port}${path}`;
+    const visitor = (port, method, path, body, headers = {}) => fetch(url(port, `/api/aja${path}`), {
+        method, headers: { 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify(body),
+    });
+    const chat = (message, id = 'chat-one', port = AJA_PORT) => visitor(port, 'POST', '/chat', { conversation_id: id, message, language: 'ar', context: { screen: 'secret page text' } });
+    const asAdmin = (method, path, body) => fetch(url(AJA_PORT, `/api/admin/ai/aja${path}`), {
+        method,
+        headers: { Cookie: `eh_session=${adminToken}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    const chats = async () => (await asAdmin('GET', '/chats')).json();
+    const usage = async () => (await (await fetch(url(AJA_PORT, '/api/admin/ai'), { headers: { Cookie: `eh_session=${adminToken}` } })).json()).aja;
+
+    // Stands in for the agent in agent-aja/: records what it was sent and answers like it.
+    before(async () => {
+        fakeAgent = http.createServer((req, res) => {
+            const chunks = [];
+            req.on('data', chunk => chunks.push(chunk));
+            req.on('end', () => {
+                const text = Buffer.concat(chunks).toString();
+                seen.push({ method: req.method, url: req.url, cookie: req.headers.cookie, body: text ? JSON.parse(text) : null });
+                res.writeHead(agentStatus, { 'Content-Type': 'application/json' });
+                if (req.url === '/health') return res.end(JSON.stringify({ ok: true, model: 'test-model', mcp: 'http' }));
+                if (agentStatus !== 200) return res.end(JSON.stringify({ detail: 'agent says no' }));
+                if (req.method === 'POST' && ['/chat', '/confirm'].includes(req.url)) return res.end(JSON.stringify({ reply: `answer ${++replies}`, actions: [], reply_id: `reply-${replies}` }));
+                res.end(JSON.stringify(req.url === '/conversations/current' ? { id: null, messages: [] } : { saved: true }));
+            });
+        });
+        await new Promise(resolve => fakeAgent.listen(AGENT_PORT, resolve));
+        ajaServer = await startServer(AJA_PORT, { AJA_AGENT_URL: `http://127.0.0.1:${AGENT_PORT}` });
+        deadServer = await startServer(DEAD_PORT, { AJA_AGENT_URL: `http://127.0.0.1:${DEAD_PORT + 1}` });
+    });
+    after(() => { ajaServer?.kill(); deadServer?.kill(); fakeAgent?.close(); });
+
+    test('the chat goes to the agent and its answer comes back unchanged, with the visitor\'s session', async () => {
+        seen = [];
+        const response = await chat('وين أروح في حائل؟', 'chat-pass', AJA_PORT);
+        // The visitor's cookie is what tells the agent who is asking.
+        const withCookie = await visitor(AJA_PORT, 'POST', '/chat', { conversation_id: 'chat-pass', message: 'مرحبا', language: 'ar' }, { Cookie: 'eh_session=abc' });
+        assert.equal(response.status, 200);
+        assert.deepEqual(Object.keys(await response.json()).sort(), ['actions', 'reply', 'reply_id']);
+        assert.equal(seen[0].url, '/chat');
+        assert.equal(seen[0].body.message, 'وين أروح في حائل؟');
+        assert.equal(withCookie.status, 200);
+        assert.equal(seen[1].cookie, 'eh_session=abc');
+        const read = await visitor(AJA_PORT, 'GET', '/conversations/current');
+        assert.deepEqual(await read.json(), { id: null, messages: [] });
+        assert.equal(seen[2].url, '/conversations/current');
+    });
+
+    test('messages are kept for the admin, but not the page text the visitor was looking at', async () => {
+        await asAdmin('DELETE', '/chats');
+        assert.equal((await chat('كم سعر الدخول؟', 'chat-keep')).status, 200);
+        assert.equal((await chat('وين الموقف؟', 'chat-keep')).status, 200);
+
+        const { chats: list, total, keepDays } = await chats();
+        assert.equal(total, 1);
+        assert.equal(keepDays, 100, 'the default keeping time');
+        assert.deepEqual([list[0].id, list[0].first, list[0].messages], ['chat-keep', 'كم سعر الدخول؟', 4]);
+
+        const opened = await (await asAdmin('GET', '/chats/chat-keep')).json();
+        assert.deepEqual(opened.messages.map(item => [item.role, item.content.startsWith('answer') ? 'answer' : item.content]), [
+            ['user', 'كم سعر الدخول؟'], ['assistant', 'answer'], ['user', 'وين الموقف؟'], ['assistant', 'answer'],
+        ]);
+        assert.ok(!JSON.stringify(opened).includes('secret page text'), 'the page text is not stored');
+    });
+
+    test('only an admin can read the chats', async () => {
+        for (const path of ['/chats', '/chats/chat-keep']) assert.equal((await fetch(url(AJA_PORT, `/api/admin/ai/aja${path}`))).status, 401);
+        assert.equal((await fetch(url(AJA_PORT, '/api/admin/ai/aja/chats/not%20valid!'), { headers: { Cookie: `eh_session=${adminToken}` } })).status, 404);
+    });
+
+    test('thumbs up and down land on the reply, and can be taken back', async () => {
+        await asAdmin('DELETE', '/chats');
+        const reply = await (await chat('سؤال', 'chat-rate')).json();
+        const rate = rating => visitor(AJA_PORT, 'POST', '/feedback', { conversation_id: 'chat-rate', reply_id: reply.reply_id, rating });
+        const ratingOf = async () => (await (await asAdmin('GET', '/chats/chat-rate')).json()).messages.map(item => item.rating);
+
+        assert.equal((await rate('down')).status, 200);
+        assert.deepEqual(await ratingOf(), [null, 'down']);
+        assert.equal((await chats()).chats[0].down, 1);
+        await rate('up');
+        assert.deepEqual(await ratingOf(), [null, 'up']);
+        await rate(null);
+        assert.deepEqual(await ratingOf(), [null, null]);
+    });
+
+    test('requests are counted with a short reason, and the status is live', async () => {
+        const before = await usage();
+        assert.deepEqual([before.reachable, before.model, before.mcp], [true, 'test-model', 'http'], 'the agent answers its health check');
+
+        assert.equal((await chat('ok', 'chat-count')).status, 200);
+        agentStatus = 503;
+        try { assert.equal((await chat('model is down', 'chat-count')).status, 503); } finally { agentStatus = 200; }
+        agentStatus = 401;
+        try { assert.equal((await chat('signed out', 'chat-count')).status, 401, 'the agent\'s refusal reaches the visitor'); } finally { agentStatus = 200; }
+        assert.equal((await chat('agent is off', 'chat-count', DEAD_PORT)).status, 503);
+
+        const after = await usage();
+        assert.equal(after.total, before.total + 3, 'a refusal before the agent (signed out) is not counted');
+        assert.equal(after.failed, before.failed + 2);
+        assert.deepEqual(after.recent.slice(0, 3).map(item => [item.ok, item.reason]), [[0, 'agent_down'], [0, 'model_down'], [1, null]]);
+
+        // The questions that failed are kept, without an answer; the refused one is not kept.
+        const messages = (await (await asAdmin('GET', '/chats/chat-count')).json()).messages.map(item => `${item.role}:${item.content.startsWith('answer') ? 'answer' : item.content}`);
+        assert.deepEqual(messages, ['user:ok', 'assistant:answer', 'user:model is down', 'user:agent is off']);
+    });
+
+    test('when the agent is not running the visitor is told so in their language', async () => {
+        const response = await visitor(DEAD_PORT, 'POST', '/chat', { conversation_id: 'chat-dead', message: 'hello', language: 'en' });
+        assert.equal(response.status, 503);
+        assert.match((await response.json()).detail, /not available/);
+        const gone = await (await fetch(url(DEAD_PORT, '/api/admin/ai'), { headers: { Cookie: `eh_session=${adminToken}` } })).json();
+        assert.equal(gone.aja.reachable, false);
+        assert.deepEqual([gone.aja.recent[0].ok, gone.aja.recent[0].reason], [0, 'agent_down']);
+    });
+
+    test('the keeping time is the admin\'s choice and old chats go, except the ones with a thumbs down', async () => {
+        await asAdmin('DELETE', '/chats');
+        for (const id of ['old-plain', 'old-down', 'recent']) await chat('hi', id);
+        const reply = await (await chat('again', 'old-down')).json();
+        await visitor(AJA_PORT, 'POST', '/feedback', { conversation_id: 'old-down', reply_id: reply.reply_id, rating: 'down' });
+
+        const connection = await mysql.createConnection({ ...dbConfig(), database: TEST_DB });
+        try { await connection.query("UPDATE aja_messages SET created_at = NOW() - INTERVAL 40 DAY WHERE conversation_id IN ('old-plain', 'old-down')"); } finally { await connection.end(); }
+
+        for (const bad of [0, -5, 3651, 'abc', 1.5, null]) {
+            assert.equal((await asAdmin('PUT', '/settings', { keepDays: bad })).status, 400, `keepDays ${bad}`);
+        }
+        const saved = await (await asAdmin('PUT', '/settings', { keepDays: 30 })).json();
+        assert.equal(saved.keepDays, 30);
+        assert.equal(saved.deleted, 2, 'the two messages of the old plain chat');
+        assert.deepEqual((await chats()).chats.map(item => item.id).sort(), ['old-down', 'recent']);
+    });
+
+    test('the admin can delete one chat or all of them', async () => {
+        assert.equal((await asAdmin('DELETE', '/chats/recent')).status, 200);
+        assert.equal((await asAdmin('DELETE', '/chats/recent')).status, 404);
+        assert.ok((await (await asAdmin('DELETE', '/chats')).json()).deleted >= 1);
+        assert.equal((await chats()).total, 0);
     });
 });
 
