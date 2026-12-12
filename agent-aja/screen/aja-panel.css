@@ -1,0 +1,837 @@
+﻿/* ---------------------------------------------------------------------------
+   «أجا» — the chat panel. Plain CSS, so it looks the same on every platform
+   whatever the platform uses (Tailwind or not). Colours are variables: a
+   platform may set them on :root, the defaults are the approved ones.
+   --------------------------------------------------------------------------- */
+:root {
+  --aja-primary: #1b8354;
+  --aja-primary-dark: #166a45;
+  --aja-bg: #ffffff;
+  --aja-fg: #1a2b24;
+  --aja-muted: #f1f5f3;
+  --aja-muted-fg: #64746d;
+  --aja-border: #e1e9e4;
+  --aja-font: "Latin Digits", "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
+}
+
+
+.aja-panel-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  font-family: var(--aja-font);
+}
+.aja-panel-root *,
+.aja-panel-root *::before,
+.aja-panel-root *::after {
+  box-sizing: border-box;
+}
+/* Form fields do not take the font on their own. */
+.aja-panel-root button,
+.aja-panel-root input,
+.aja-panel-root textarea {
+  font-family: inherit;
+}
+/* Everything scrolls, with no bar showing. */
+.aja-panel-root,
+.aja-panel-root * {
+  scrollbar-width: none;
+}
+.aja-panel-root *::-webkit-scrollbar {
+  display: none;
+}
+.aja-panel-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.2);
+}
+.aja-panel {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  width: 100%;
+  max-width: var(--aja-panel-w, 400px);
+  flex-direction: column;
+  border-inline-start: 1px solid var(--aja-border);
+  background: var(--aja-bg);
+  color: var(--aja-fg);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  animation: aja-panel-in 200ms ease-out both;
+}
+[dir="rtl"] .aja-panel {
+  --aja-slide: -2rem;
+}
+/* The edge the person drags to widen or narrow the window (aja-width.ts). */
+.aja-panel__resize {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -4px;
+  z-index: 3;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.aja-panel__resize:hover,
+.aja-panel__resize:active,
+.aja-panel__resize:focus-visible {
+  background: color-mix(in srgb, var(--aja-primary) 35%, transparent);
+  outline: none;
+}
+@media (max-width: 640px) {
+  .aja-panel__resize {
+    display: none;
+  }
+}
+@keyframes aja-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--aja-slide, 2rem));
+  }
+}
+
+.aja-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--aja-border);
+  padding: 0.75rem 1rem;
+}
+.aja-panel__avatar {
+  display: flex;
+  height: 3.4rem;
+  width: 3.4rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent; /* بدون مربع خلفية: المجسم لحاله */
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+.aja-panel__avatar:hover {
+  transform: scale(1.08);
+}
+.aja-panel__avatar:active {
+  transform: scale(0.94);
+}
+.aja-panel__avatar:focus-visible {
+  outline: 2px solid var(--aja-primary);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+.aja-panel__title {
+  min-width: 0;
+  flex: 1;
+}
+.aja-panel__title h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.aja-panel__title p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--aja-muted-fg);
+}
+.aja-icon-button {
+  display: flex;
+  height: 2rem;
+  width: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--aja-muted-fg);
+  cursor: pointer;
+}
+.aja-icon-button:hover {
+  background: var(--aja-muted);
+  color: var(--aja-fg);
+}
+/* أزرار رأس اللوحة (إغلاق، محادثة جديدة، السجل): نفس الحجم ونفس اللون الرمادي الغامق. */
+.aja-panel__header .aja-icon-button {
+  height: 2.25rem;
+  width: 2.25rem;
+  color: #475569;
+}
+.aja-panel__header .aja-icon-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.aja-panel__header .aja-icon-button:hover {
+  color: #1e293b;
+}
+.aja-icon-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.aja-panel__messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.aja-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.aja-welcome__text {
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--aja-primary) 6%, transparent);
+  padding: 0.75rem;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.aja-welcome__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.aja-welcome__suggestions button {
+  border: 1px solid color-mix(in srgb, var(--aja-primary) 25%, transparent);
+  border-radius: 9999px;
+  background: transparent;
+  padding: 0.375rem 0.75rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--aja-primary);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.aja-welcome__suggestions button:hover {
+  background: color-mix(in srgb, var(--aja-primary) 10%, transparent);
+}
+
+.aja-row {
+  display: flex;
+}
+.aja-row--user {
+  justify-content: flex-start;
+}
+.aja-row--assistant,
+.aja-row--error {
+  justify-content: flex-end;
+}
+.aja-bubble {
+  max-width: 88%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 1rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.aja-bubble--user {
+  border-start-start-radius: 0.125rem;
+  background: var(--aja-primary);
+  color: #fff;
+}
+.aja-bubble--assistant {
+  border-start-end-radius: 0.125rem;
+  background: color-mix(in srgb, var(--aja-muted) 60%, transparent);
+}
+.aja-bubble--error {
+  border-start-end-radius: 0.125rem;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.aja-pre {
+  white-space: pre-wrap;
+}
+.aja-markdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.aja-markdown p {
+  margin: 0;
+}
+.aja-markdown ul,
+.aja-markdown ol {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.aja-bold {
+  font-weight: 700;
+}
+
+.aja-action-button {
+  margin-top: 0.625rem;
+  display: inline-flex;
+  height: 2.25rem;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--aja-primary) 30%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--aja-primary) 6%, transparent);
+  padding: 0 0.75rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--aja-primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+.aja-action-button:hover {
+  background: color-mix(in srgb, var(--aja-primary) 10%, transparent);
+}
+
+.aja-card {
+  margin-top: 0.625rem;
+  /* A short reply above it must not squeeze its buttons. */
+  min-width: 14rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--aja-primary) 25%, transparent);
+  border-radius: 0.75rem;
+  background: var(--aja-bg);
+}
+.aja-card__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--aja-border);
+  background: color-mix(in srgb, var(--aja-primary) 5%, transparent);
+  padding: 0.5rem 0.75rem;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.aja-card__title svg {
+  flex-shrink: 0;
+  color: var(--aja-primary);
+}
+.aja-card__lines {
+  margin: 0;
+  padding: 0.625rem 0.75rem 0.625rem 0;
+  padding-inline-start: 1.75rem;
+  font-size: 12.5px;
+  line-height: 1.25rem;
+}
+/* بطاقة موافقة وحدة لعدة إجراءات: كل إجراء بعنوانه وسطوره، ويتنفذون بالترتيب. */
+.aja-card__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: aja-step;
+}
+.aja-card__items > li {
+  counter-increment: aja-step;
+  border-top: 1px solid var(--aja-border);
+  padding: 0.5rem 0.75rem;
+}
+.aja-card__item-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.aja-card__item-title::before {
+  content: counter(aja-step) ". ";
+  color: var(--aja-primary);
+}
+.aja-card__items .aja-card__lines {
+  padding: 0.25rem 0 0;
+}
+.aja-card__buttons {
+  display: flex;
+  gap: 0.5rem;
+  border-top: 1px solid var(--aja-border);
+  padding: 0.625rem 0.75rem;
+}
+.aja-card__approve,
+.aja-card__cancel {
+  height: 2rem;
+  flex: 1;
+  border-radius: 0.5rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.aja-card__approve {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 0;
+  background: var(--aja-primary);
+  color: #fff;
+}
+.aja-card__approve:hover {
+  background: var(--aja-primary-dark);
+}
+.aja-card__cancel {
+  border: 1px solid var(--aja-border);
+  background: transparent;
+  color: var(--aja-fg);
+}
+.aja-card__cancel:hover {
+  background: var(--aja-muted);
+}
+.aja-card__approve:disabled,
+.aja-card__cancel:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.aja-card__status {
+  margin: 0;
+  border-top: 1px solid var(--aja-border);
+  padding: 0.5rem 0.75rem;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.aja-card__status--muted {
+  color: var(--aja-muted-fg);
+}
+.aja-card__status--ok {
+  color: #047857;
+}
+.aja-card__status--warn {
+  color: #b45309;
+}
+.aja-card__status--bad {
+  color: #b91c1c;
+}
+
+.aja-thinking {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 1rem;
+  border-start-end-radius: 0.125rem;
+  background: color-mix(in srgb, var(--aja-muted) 60%, transparent);
+  padding: 0.625rem 0.875rem;
+  font-size: 0.75rem;
+  color: var(--aja-muted-fg);
+}
+.aja-thinking__dots {
+  display: flex;
+  gap: 0.25rem;
+}
+.aja-thinking__dots span {
+  height: 0.375rem;
+  width: 0.375rem;
+  border-radius: 9999px;
+  background: var(--aja-primary);
+  animation: aja-panel-bounce 1s infinite;
+}
+.aja-thinking__dots span:nth-child(1) {
+  animation-delay: -0.3s;
+}
+.aja-thinking__dots span:nth-child(2) {
+  animation-delay: -0.15s;
+}
+@keyframes aja-panel-bounce {
+  0%,
+  100% {
+    transform: translateY(-25%);
+    animation-timing-function: cubic-bezier(0.8, 0, 1, 1);
+  }
+  50% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  }
+}
+
+.aja-panel__composer {
+  border-top: 1px solid var(--aja-border);
+  padding: 0.75rem;
+  margin: 0;
+}
+.aja-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  border: 1px solid var(--aja-border);
+  border-radius: 0.75rem;
+  background: var(--aja-bg);
+  padding: 0.375rem;
+}
+.aja-composer:focus-within {
+  border-color: var(--aja-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--aja-primary) 15%, transparent);
+}
+.aja-composer textarea {
+  max-height: 12rem;
+  min-height: 2.25rem;
+  flex: 1;
+  resize: none;
+  border: 0;
+  background: transparent;
+  padding: 0.375rem 0.5rem;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  outline: none;
+}
+/* منصات فيها Tailwind forms تلبّس كل textarea إطار أزرق عند التركيز، فيطلع إطارين: نلغيه هنا. */
+.aja-composer textarea:focus,
+.aja-composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border: 0;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+}
+.aja-composer textarea::placeholder {
+  color: var(--aja-muted-fg);
+}
+.aja-send {
+  display: flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--aja-primary);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.aja-send:hover {
+  background: var(--aja-primary-dark);
+}
+.aja-send:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+[dir="rtl"] .aja-send__icon {
+  transform: rotate(180deg);
+}
+.aja-attach {
+  display: flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--aja-muted-fg);
+  cursor: pointer;
+}
+.aja-attach:hover {
+  color: var(--aja-primary);
+}
+.aja-attach:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.aja-attach-error {
+  margin: 0 0 0.5rem;
+  font-size: 12px;
+  color: #b42318;
+}
+.aja-history {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--aja-bg);
+}
+.aja-history__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem 0.5rem;
+  font-size: 13px;
+}
+.aja-history__clear {
+  border: 0;
+  background: transparent;
+  color: var(--aja-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.aja-history__list {
+  margin: 0;
+  padding: 0 0.5rem;
+  list-style: none;
+}
+.aja-history__list li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--aja-border);
+}
+.aja-history__item {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  border: 0;
+  background: transparent;
+  padding: 0.625rem 0.5rem;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.aja-history__item:hover {
+  background: color-mix(in srgb, var(--aja-primary) 6%, transparent);
+}
+.aja-history__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.aja-history__time {
+  font-size: 11px;
+  color: var(--aja-muted-fg);
+}
+.aja-history__empty {
+  margin: 2rem 1rem;
+  text-align: center;
+  font-size: 13px;
+  color: var(--aja-muted-fg);
+}
+.aja-history__note {
+  margin: auto 1rem 0.75rem;
+  padding-top: 0.75rem;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--aja-muted-fg);
+}
+/* بطاقة الكتابة: المرفقات فوق، ثم النص، ثم شريط فيه الإرفاق والإرسال. */
+.aja-composer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+  padding: 0.5rem 0.5rem 0.375rem;
+}
+.aja-composer textarea {
+  flex: none;
+  width: 100%;
+  min-height: 2.5rem;
+}
+.aja-composer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+/* المرفقات: مربعات بصور مصغّرة في صف واحد، وإذا كثرت يتحرك الصف أفقيًا. */
+.aja-tiles {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.5rem 0.375rem 0.5rem;
+}
+.aja-tile {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 13rem;
+  padding: 0.25rem 0.625rem 0.25rem 0.25rem;
+  border: 1px solid var(--aja-border);
+  border-radius: 0.625rem;
+  background: var(--aja-muted);
+  font-size: 12px;
+}
+[dir="rtl"] .aja-tile {
+  padding: 0.25rem 0.25rem 0.25rem 0.625rem;
+}
+.aja-tile__thumb {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  border-radius: 0.4rem;
+  background: var(--aja-bg);
+  object-fit: cover;
+}
+.aja-tile__thumb--file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--aja-muted-fg);
+}
+.aja-tile__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.aja-tile__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+.aja-tile__meta {
+  align-self: flex-start;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-size: 11px;
+  color: var(--aja-muted-fg);
+}
+.aja-tile__remove {
+  position: absolute;
+  top: -0.375rem;
+  inset-inline-end: -0.375rem;
+  display: flex;
+  width: 1.125rem;
+  height: 1.125rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--aja-border);
+  border-radius: 999px;
+  background: var(--aja-bg);
+  color: var(--aja-muted-fg);
+  cursor: pointer;
+}
+.aja-tile__remove:hover {
+  color: var(--aja-fg);
+}
+.aja-disclaimer {
+  margin: 0.375rem 0 0;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--aja-muted-fg);
+}
+
+@media print {
+  .aja-panel-root,
+  .aja-companion {
+    display: none !important;
+  }
+}
+
+
+/* 👍👎 تحت رد أجا: هادية لين تنضغط. */
+/* His message with his face on the outer edge (left in Arabic, right in English), the thumbs under it.
+   The person's own words stay on the other side. */
+.aja-row--assistant,
+.aja-row--error {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  grid-template-areas:
+    "bubble face"
+    "rate .";
+  column-gap: 0.5rem;
+  row-gap: 0.25rem;
+  align-items: start;
+}
+.aja-row--assistant > :first-child,
+.aja-row--error > :first-child {
+  grid-area: bubble;
+  justify-self: end;
+}
+.aja-row--assistant > .aja-bubble,
+.aja-row--error > .aja-bubble {
+  max-width: 100%;
+}
+.aja-face {
+  grid-area: face;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+}
+.aja-face .aja-bot__ground {
+  display: none;
+}
+.aja-row--assistant > .aja-rate {
+  grid-area: rate;
+  justify-self: end;
+}
+.aja-rate {
+  display: flex;
+  gap: 0.125rem;
+}
+.aja-rate__button {
+  display: grid;
+  width: 1.625rem;
+  height: 1.625rem;
+  place-items: center;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  opacity: 0.45;
+  cursor: pointer;
+}
+.aja-rate__button:hover,
+.aja-rate__button:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, var(--aja-muted) 60%, transparent);
+}
+.aja-rate__button[aria-pressed="true"] {
+  opacity: 1;
+  color: #000;
+}
+.aja-rate__button[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+/* ملخص الصباح */
+.aja-briefing {
+  flex-shrink: 0;
+}
+.aja-briefing__greeting {
+  flex: 1;
+}
+.aja-briefing__section {
+  padding: 0.625rem 0.75rem;
+}
+.aja-briefing__section + .aja-briefing__section {
+  border-top: 1px solid var(--aja-border);
+}
+.aja-briefing__section h3 {
+  margin: 0 0 0.375rem;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--aja-primary);
+}
+.aja-briefing__section ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.5rem;
+}
+.aja-briefing__tag {
+  display: inline-block;
+  margin-inline-end: 0.375rem;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.125rem;
+}
+.aja-briefing__tag--late {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.aja-briefing__tag--action {
+  background: #fff7ed;
+  color: #c2410c;
+}
+.aja-briefing__tag--today {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
