@@ -22,6 +22,8 @@ const { registerAdminAccountRoutes } = require("./adminAccounts");
 const { registerAdminAttractionRoutes } = require("./adminAttractions");
 const { recordActivity, registerActivityRoute } = require("./activityLog");
 const { recordAiUse, registerAiStatsRoute } = require("./aiStats");
+const { registerReaderPhotoRoutes, startPhotoCleanup } = require("./readerPhotos");
+const { registerAjaProxy, registerAjaChatRoutes, startAjaCleanup } = require("./ajaChats");
 
 const app = express();
 useSessionDatabase(db);
@@ -982,8 +984,15 @@ registerActivityRoute(app, { db, requireDatabase });
 // Admin: whether the AI features work and how often they are used (aiStats.js)
 registerAiStatsRoute(app, { db, requireDatabase });
 
+// Admin: the photos the letter reader looked at (readerPhotos.js)
+registerReaderPhotoRoutes(app, { db, requireDatabase });
+
+// Aja, the assistant: its chat goes through here so the messages are kept for the admin (ajaChats.js)
+registerAjaProxy(app, { db });
+registerAjaChatRoutes(app, { db, requireDatabase });
+
 // Thamudic letter recognition (the Python AI service in ai/)
-registerInscriptionRoutes(app, { createLimiter, envNumber });
+registerInscriptionRoutes(app, { db, createLimiter, envNumber });
 
 // Smart trip plan (LLM)
 app.post("/api/plan", async (req, res) => {
@@ -1039,6 +1048,8 @@ async function start() {
     app.listen(PORT, () => {
         console.log(`Server running on http://localhost:${PORT}`);
         if (db) startGoogleRatingScheduler(db);
+        startPhotoCleanup(db);
+        startAjaCleanup(db);
     });
 }
 

@@ -51,6 +51,15 @@ async function ensureSchema(pool) {
     if (!(await hasColumn(db, 'ai_usage', 'id'))) {
         await run(AI_USAGE_TABLE, 'added ai_usage table');
     }
+    if (!(await hasColumn(db, 'app_settings', 'name'))) {
+        await run(APP_SETTINGS_TABLE, 'added app_settings table');
+    }
+    if (!(await hasColumn(db, 'reader_photos', 'id'))) {
+        await run(READER_PHOTOS_TABLE, 'added reader_photos table');
+    }
+    if (!(await hasColumn(db, 'aja_messages', 'id'))) {
+        await run(AJA_MESSAGES_TABLE, 'added aja_messages table');
+    }
 }
 
 const PHONE_VERIFICATIONS_TABLE = `CREATE TABLE IF NOT EXISTS phone_verifications (
@@ -95,6 +104,41 @@ const AI_USAGE_TABLE = `CREATE TABLE IF NOT EXISTS ai_usage (
     duration_ms INT UNSIGNED NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_ai_usage_service (service, id)
+)`;
+
+// Settings the admin changes from the dashboard, one row each (e.g. how long reader photos are kept).
+const APP_SETTINGS_TABLE = `CREATE TABLE IF NOT EXISTS app_settings (
+    name VARCHAR(60) PRIMARY KEY,
+    value VARCHAR(200) NOT NULL
+)`;
+
+// Photos the letter reader looked at, with its answer, for the admin to check (written by readerPhotos.js).
+// usage_id is the matching ai_usage row; wrong/correct_letter are the admin's marks.
+const READER_PHOTOS_TABLE = `CREATE TABLE IF NOT EXISTS reader_photos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    usage_id INT NULL,
+    image MEDIUMBLOB NOT NULL,
+    mime VARCHAR(30) NOT NULL,
+    prediction TEXT NOT NULL,
+    wrong TINYINT(1) NOT NULL DEFAULT 0,
+    correct_letter VARCHAR(40) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_reader_photos_created (created_at)
+)`;
+
+// What visitors and Aja (the assistant) said to each other, for the admin to review (written by ajaChats.js).
+// rating is the visitor's thumbs up/down on an assistant reply.
+const AJA_MESSAGES_TABLE = `CREATE TABLE IF NOT EXISTS aja_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    conversation_id VARCHAR(64) NOT NULL,
+    role ENUM('user', 'assistant') NOT NULL,
+    content TEXT NOT NULL,
+    reply_id VARCHAR(40) NULL,
+    language CHAR(2) NOT NULL DEFAULT 'ar',
+    rating ENUM('up', 'down') NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_aja_messages_chat (conversation_id, id),
+    INDEX idx_aja_messages_reply (reply_id)
 )`;
 
 module.exports = { ensureSchema };
