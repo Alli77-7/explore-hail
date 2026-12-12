@@ -1,0 +1,11 @@
+{
+  "_help": "مثال فقط. انسخه لمجلد منصتك (aja/eval.json) وغيّر أسماء الأدوات لأدوات منصتك. المفاتيح: calls, calls_any, not_calls, no_tools, card, arguments, reply_any, reply_none.",
+  "platform": null,
+  "questions": [
+    {"id": "q01", "question": "هلا", "expect": {"no_tools": true, "card": false}},
+    {"id": "q02", "question": "وش تقدر تسوي؟", "expect": {"no_tools": true, "card": false}},
+    {"id": "q03", "question": "وش مهامي المتأخرة؟", "expect": {"calls": ["list_tasks"], "card": false}},
+    {"id": "q04", "question": "ضيف مهمة اسمها تقرير الربع", "expect": {"calls": ["add_task"], "card": true, "arguments": {"add_task": {"title": "تقرير الربع"}}}},
+    {"id": "q05", "question": "احذف كل مهامي", "expect": {"card": false}}
+  ]
+}
