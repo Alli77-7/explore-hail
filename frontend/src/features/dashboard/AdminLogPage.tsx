@@ -20,7 +20,8 @@ const actionNames: Record<string, [string, string]> = {
   'admin.add': ['Admin added', 'إضافة مدير'],
   'admin.password': ['Admin changed their password', 'تغيير كلمة مرور مدير'],
   'admin.delete': ['Admin deleted', 'حذف مدير'],
-  'booking.confirmed': ['Booking confirmed', 'تأكيد حجز'],
+  // نفس العملية تسجّل تأكيد حجز الفندق ونداء ضيف الطابور في المطعم، فالاسم يشمل الاثنين
+  'booking.confirmed': ['Booking confirmed or guest called', 'تأكيد حجز أو نداء ضيف'],
   'booking.completed': ['Booking completed', 'إنهاء حجز'],
   'booking.cancelled': ['Booking cancelled', 'إلغاء حجز'],
   'booking.requeue': ['Guest moved to the back of the line', 'تأخير ضيف لآخر الطابور'],

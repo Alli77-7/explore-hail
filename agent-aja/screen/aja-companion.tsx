@@ -627,25 +627,22 @@ export function AjaCompanion({
 
   if (hidden) return null;
 
+  // On the right half of the screen (English stands in the right corner) his gestures face the middle, not the edge.
+  const onRightHalf = typeof window !== "undefined" && position.left + BOT_SIZE / 2 > window.innerWidth / 2;
+
   return (
     <div
       ref={rootRef}
       dir="rtl"
       data-assistant-ignore
-      className={`aja-companion${peek ? ` is-peeking is-peek-${peek}` : ""}${
-        presenting && position.left + BOT_SIZE / 2 > window.innerWidth / 2 ? " is-offer-flip" : ""
-      }`}
+      className={`aja-companion${peek ? ` is-peeking is-peek-${peek}` : ""}${onRightHalf ? " is-on-right" : ""}`}
       style={{ left: position.left, bottom: position.bottom, width: BOT_SIZE }}
     >
       {speech && (
         <div
           key={speech}
           // On the right half of the screen the bubble opens to the left, so it never runs off the edge.
-          className={`aja-companion__bubble${
-            typeof window !== "undefined" && position.left + BOT_SIZE / 2 > window.innerWidth / 2
-              ? " is-flipped"
-              : ""
-          }`}
+          className={`aja-companion__bubble${onRightHalf ? " is-flipped" : ""}`}
           role="status"
           dir={dir}
         >

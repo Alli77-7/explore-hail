@@ -102,7 +102,9 @@ services:
     environment:
       LLM_API_KEY: ${GROQ_API_KEY:-}
       LLM_BASE_URL: https://api.groq.com/openai/v1
-      LLM_MODEL: ${AI_MODEL:-openai/gpt-oss-20b}
+      # نموذج أجا لحاله (AJA_MODEL)، وإلا نفس نموذج المخطط (AI_MODEL). نموذج أكبر مثل openai/gpt-oss-120b يجاوب أدق
+      # ويخترع أقل، لكنه أغلى وحدوده أضيق في Groq
+      LLM_MODEL: ${AJA_MODEL:-${AI_MODEL:-openai/gpt-oss-20b}}
       MCP_URL: http://mcp:9000/mcp
       # زوار الموقع سياح بدون حسابات، فأجا لازم تقبل غير المسجّلين. للحصر على المسجّلين فقط ضع false
       AJA_ALLOW_ANONYMOUS: ${AJA_ALLOW_ANONYMOUS:-true}

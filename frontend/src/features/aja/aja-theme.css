@@ -1,0 +1,46 @@
+/* ألوان أجا من ثيم الموقع.
+   حزمة أجا (agent-aja/screen) تحط ألوانها الافتراضية على :root وتسمح للمنصة تغيّرها. هنا نربطها بمتغيرات الموقع
+   في styles/variables.css، فتتبدّل مع الوضع الفاتح والغامق تلقائيًا، وأي لون نغيّره في الموقع يتغيّر في أجا.
+   html:root أقوى من :root بدرجة، فتغلب ألوان الحزمة مهما كان ترتيب تحميل الملفات.
+   ما نلمس ألوان الشخصية نفسها (العيون والظل)، هذي جزء من رسمها. */
+
+html:root {
+  /* أزرار ذهبية: الذهبي العميق عشان النص الأبيض فوقها يبقى مقروء */
+  --aja-primary: color-mix(in srgb, var(--color-gold-deep) 92%, black);
+  --aja-primary-dark: color-mix(in srgb, var(--aja-primary) 80%, black);
+  --aja-on-primary: #fff;
+
+  --aja-bg: var(--color-card);
+  --aja-fg: var(--color-text);
+  --aja-muted: var(--color-muted);
+  --aja-muted-fg: var(--color-text-soft);
+  --aja-border: var(--color-line);
+
+  --aja-danger: var(--color-red);
+  --aja-danger-bg: color-mix(in srgb, var(--color-red) 8%, var(--color-card));
+  --aja-ok: var(--color-green);
+  --aja-warn: var(--color-gold-deep);
+
+  /* فقاعة الشخصية (الكلام اللي يطلع جنبها): كحلي الموقع بنص ذهبي فاتح وخط ذهبي رفيع */
+  --aja-bubble-bg: var(--color-dark);
+  --aja-bubble-fg: var(--color-gold-soft);
+  --aja-bubble-border: color-mix(in srgb, var(--color-gold) 55%, transparent);
+
+  --aja-font: var(--font-en);
+}
+
+/* الخط يتبع لغة الموقع: Cairo للعربي، Poppins للإنجليزي */
+.aja-panel-root[dir='rtl'] {
+  --aja-font: var(--font-ar);
+}
+
+/* الوضع الغامق: الذهبي الفاتح بنص غامق فوقه (مثل أزرار الموقع) */
+html[data-theme='dark']:root {
+  --aja-primary: var(--color-gold-light);
+  --aja-primary-dark: var(--color-gold);
+  --aja-on-primary: var(--color-on-gold);
+
+  --aja-danger: #ffa89d;
+  --aja-ok: #5fd39a;
+  --aja-warn: var(--color-gold-light);
+}

@@ -23,7 +23,7 @@
 }
 .aja-companion__button:focus-visible {
   border-radius: 14px;
-  box-shadow: 0 0 0 3px rgba(27, 131, 84, 0.45);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aja-primary, #1b8354) 45%, transparent);
 }
 .aja-companion__button.is-dragging {
   cursor: grabbing;
@@ -42,12 +42,14 @@
   max-width: 220px;
   padding: 8px 12px;
   border-radius: 14px 14px 14px 4px;
-  background: #0b3d2c;
-  color: #fff;
+  /* The platform sets these (aja-bubble-*) to its own colours; the defaults are the approved ones. */
+  background: var(--aja-bubble-bg, #0b3d2c);
+  border: 1px solid var(--aja-bubble-border, transparent);
+  color: var(--aja-bubble-fg, #fff);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.6;
-  box-shadow: 0 10px 24px -10px rgba(11, 61, 44, 0.6);
+  box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.6);
   transform-origin: 12px 100%;
 }
 .aja-companion__bubble.is-flipped {
@@ -67,10 +69,10 @@
   height: 20px;
   padding: 0 5px;
   place-items: center;
-  border: 2px solid #fff;
+  border: 2px solid var(--aja-bg, #fff);
   border-radius: 999px;
-  background: #1b8354;
-  color: #fff;
+  background: var(--aja-primary, #1b8354);
+  color: var(--aja-on-primary, #fff);
   font-size: 11px;
   font-weight: 800;
   pointer-events: none;
@@ -537,8 +539,11 @@
   }
 }
 
-/* On the right half of the screen he holds his hand out the other way, toward the middle. */
-.aja-companion.is-offer-flip .aja-bot--offer {
+/* On the right half of the screen he is drawn the other way round, so the hand he holds out, waves
+   with and raises to his watch points toward the middle of the screen, not the edge. */
+.aja-companion.is-on-right .aja-bot--offer,
+.aja-companion.is-on-right .aja-bot--hello,
+.aja-companion.is-on-right .aja-bot--watch {
   transform: scaleX(-1);
 }
 

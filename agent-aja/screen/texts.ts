@@ -8,9 +8,8 @@ export type AjaLanguage = "ar" | "en";
 const AR = {
   name: "أجا",
   subtitle: "مساعدك الذكي في {platform}",
-  welcome:
-    "أهلا! أنا أجا 😊 أقدر أساعدك في {platform}: أعرض لك بياناتك وأنفذ طلباتك. أي تعديل يطلع لك أول في بطاقة توافق عليها قبل التنفيذ.",
-  suggestions: ["وش تقدر تسوي؟", "وش عندي اليوم؟", "ساعدني أبدأ"],
+  welcome: "أهلا! أنا أجا 😊 أساعدك تكتشف حائل: المعالم والفنادق والمطاعم، مع أسعارها وتقييماتها.",
+  suggestions: ["وش تقدر تسوي؟", "وش أشهر الأماكن؟", "ساعدني أبدأ"],
   placeholder: "اكتب طلبك…",
   attach: "إرفاق ملف",
   attachRemove: "إزالة المرفق",
@@ -34,7 +33,7 @@ const AR = {
   close: "إغلاق",
   resize: "تغيير عرض النافذة",
   cancel: "إلغاء",
-  disclaimer: "المساعد قد يخطئ، راجع البطاقة قبل الموافقة.",
+  disclaimer: "أجا مساعد آلي وقد يخطئ. تأكد من الأسعار والتفاصيل قبل ما تحجز.",
   confirmApprove: "موافق",
   confirmApproved: "✓ تمت الموافقة",
   confirmCancelled: "ألغي — لم ينفذ شيء",
@@ -62,9 +61,8 @@ const AR = {
 const EN: typeof AR = {
   name: "Aja",
   subtitle: "Your AI assistant in {platform}",
-  welcome:
-    "Hi! I'm Aja 😊 I can help you in {platform}: show your data and carry out your requests. Any change shows up first as a card you approve before it runs.",
-  suggestions: ["What can you do?", "What do I have today?", "Help me get started"],
+  welcome: "Hi! I'm Aja 😊 I can help you explore Hail: attractions, hotels and restaurants, with their prices and ratings.",
+  suggestions: ["What can you do?", "What are the top places?", "Help me get started"],
   placeholder: "Type a request…",
   attach: "Attach a file",
   attachRemove: "Remove attachment",
@@ -86,7 +84,7 @@ const EN: typeof AR = {
   close: "Close",
   resize: "Resize the window",
   cancel: "Cancel",
-  disclaimer: "The assistant can make mistakes. Review the card before approving.",
+  disclaimer: "Aja is an AI assistant and can make mistakes. Check prices and details before you book.",
   confirmApprove: "Approve",
   confirmApproved: "✓ Approved",
   confirmCancelled: "Cancelled — nothing was done",

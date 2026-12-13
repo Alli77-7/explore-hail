@@ -604,7 +604,7 @@ export function AjaPanel({
             <div key={message.id} className={`aja-row aja-row--${message.role}`}>
               <div dir="auto" className={`aja-bubble aja-bubble--${message.role}`}>
                 {message.role === "assistant" ? (
-                  <SimpleMarkdown text={ltrRuns(message.content)} />
+                  <SimpleMarkdown text={message.content} onOpenLink={onOpenLink} />
                 ) : (
                   <span className="aja-pre">{ltrRuns(message.content)}</span>
                 )}
@@ -946,14 +946,18 @@ function BriefingCard({
   );
 }
 
-/** Just enough Markdown for agent replies: paragraphs, bullet/numbered lists and **bold**. */
-function SimpleMarkdown({ text }: { text: string }) {
+/**
+ * Just enough Markdown for agent replies: paragraphs, bullet/numbered lists, **bold** and links.
+ * It reads the reply as the agent wrote it and only then runs ltrRuns on the plain text: the isolates
+ * ltrRuns adds would otherwise cut a link, or the number of a list item, in two.
+ */
+function SimpleMarkdown({ text, onOpenLink }: { text: string; onOpenLink: (url: string) => void }) {
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
 
   const flushList = () => {
     if (!list) return;
-    const items = list.items.map((item, index) => <li key={index}>{inline(item)}</li>);
+    const items = list.items.map((item, index) => <li key={index}>{inline(item, onOpenLink)}</li>);
     blocks.push(
       list.ordered ? <ol key={blocks.length}>{items}</ol> : <ul key={blocks.length}>{items}</ul>,
     );
@@ -961,7 +965,8 @@ function SimpleMarkdown({ text }: { text: string }) {
   };
 
   for (const rawLine of text.split("\n")) {
-    const line = rawLine.trim();
+    // A quote mark (>) in front of a line is dropped: the reply is shown as plain lines.
+    const line = rawLine.trim().replace(/^(>\s*)+/, "");
     const bullet = /^[-*•]\s+(.*)$/.exec(line);
     const numbered = /^\d+[.)]\s+(.*)$/.exec(line);
     if (bullet || numbered) {
@@ -976,7 +981,7 @@ function SimpleMarkdown({ text }: { text: string }) {
     const heading = /^#{1,6}\s+(.*)$/.exec(line);
     blocks.push(
       <p key={blocks.length} className={heading ? "aja-bold" : undefined}>
-        {inline(heading ? heading[1] : line)}
+        {inline(heading ? heading[1] : line, onOpenLink)}
       </p>,
     );
   }
@@ -985,16 +990,77 @@ function SimpleMarkdown({ text }: { text: string }) {
   return <div className="aja-markdown">{blocks}</div>;
 }
 
-function inline(text: string): ReactNode {
-  return text
-    .split(/(\*\*[^*]+\*\*)/g)
-    .map((part, index) =>
-      part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
-        <strong key={index}>{part.slice(2, -2)}</strong>
-      ) : (
-        <Fragment key={index}>{part}</Fragment>
-      ),
+// What inline() picks out of a line: **bold**, *italic*, [text](link), <link> and a bare link.
+// A link is http(s) or a path of the site itself (/page); never anything else (javascript:, //other-site).
+const INLINE_TOKEN =
+  /(\*\*[^*]+\*\*|\*[^*\s][^*\n]*\*|\[[^\]\n]+\]\((?:https?:\/\/|\/(?!\/))[^\s)]+\)|<https?:\/\/[^\s>]+>|https?:\/\/[^\s<>)\]]+)/g;
+
+function inline(text: string, onOpenLink: (url: string) => void): ReactNode {
+  return text.split(INLINE_TOKEN).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={index}>{ltrRuns(part.slice(2, -2))}</strong>;
+    }
+    if (part.length > 2 && part.startsWith("*") && part.endsWith("*")) {
+      return <em key={index}>{ltrRuns(part.slice(1, -1))}</em>;
+    }
+    const named = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+    if (named) return <MessageLink key={index} url={named[2]} label={ltrRuns(named[1])} onOpenLink={onOpenLink} />;
+    if (/^<https?:\/\//.test(part)) {
+      const url = part.slice(1, -1);
+      return <MessageLink key={index} url={url} label={linkLabel(url)} onOpenLink={onOpenLink} />;
+    }
+    if (/^https?:\/\//.test(part)) {
+      // A full stop or comma right after a link belongs to the sentence, not to the link.
+      const url = part.replace(/[.,;:!?،؛]+$/, "");
+      return (
+        <Fragment key={index}>
+          <MessageLink url={url} label={linkLabel(url)} onOpenLink={onOpenLink} />
+          {part.slice(url.length)}
+        </Fragment>
+      );
+    }
+    return <Fragment key={index}>{ltrRuns(part)}</Fragment>;
+  });
+}
+
+/** What a link without a name of its own says: the map link says "Google Maps", any other its site. */
+function linkLabel(url: string): string {
+  try {
+    const { hostname } = new URL(url);
+    return /(^|\.)(maps\.google\.|goo\.gl$)/.test(hostname) ? "Google Maps" : hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/** A link in a reply: a page of the site goes through the platform's own navigation, anything else opens in a new tab. */
+function MessageLink({
+  url,
+  label,
+  onOpenLink,
+}: {
+  url: string;
+  label: ReactNode;
+  onOpenLink: (url: string) => void;
+}) {
+  if (url.startsWith("/")) {
+    return (
+      <a
+        href={url}
+        onClick={(event) => {
+          event.preventDefault();
+          onOpenLink(url);
+        }}
+      >
+        {label}
+      </a>
     );
+  }
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer">
+      {label}
+    </a>
+  );
 }
 
 function formatWhen(timestamp: number, language: AjaLanguage): string {

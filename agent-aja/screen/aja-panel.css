@@ -6,6 +6,11 @@
 :root {
   --aja-primary: #1b8354;
   --aja-primary-dark: #166a45;
+  --aja-on-primary: #fff; /* text on a filled button or the person's own bubble */
+  --aja-danger: #b91c1c;
+  --aja-danger-bg: #fef2f2;
+  --aja-ok: #047857;
+  --aja-warn: #b45309;
   --aja-bg: #ffffff;
   --aja-fg: #1a2b24;
   --aja-muted: #f1f5f3;
@@ -132,10 +137,12 @@
 }
 .aja-panel__title p {
   margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 11px;
+  line-height: 1.4;
   color: var(--aja-muted-fg);
 }
 .aja-icon-button {
@@ -154,18 +161,18 @@
   background: var(--aja-muted);
   color: var(--aja-fg);
 }
-/* أزرار رأس اللوحة (إغلاق، محادثة جديدة، السجل): نفس الحجم ونفس اللون الرمادي الغامق. */
+/* أزرار رأس اللوحة (إغلاق، محادثة جديدة، السجل): نفس الحجم ونفس لون النص الهادي. */
 .aja-panel__header .aja-icon-button {
   height: 2.25rem;
   width: 2.25rem;
-  color: #475569;
+  color: var(--aja-muted-fg);
 }
 .aja-panel__header .aja-icon-button svg {
   width: 1.25rem;
   height: 1.25rem;
 }
 .aja-panel__header .aja-icon-button:hover {
-  color: #1e293b;
+  color: var(--aja-fg);
 }
 .aja-icon-button:disabled {
   cursor: default;
@@ -235,7 +242,7 @@
 .aja-bubble--user {
   border-start-start-radius: 0.125rem;
   background: var(--aja-primary);
-  color: #fff;
+  color: var(--aja-on-primary);
 }
 .aja-bubble--assistant {
   border-start-end-radius: 0.125rem;
@@ -243,8 +250,8 @@
 }
 .aja-bubble--error {
   border-start-end-radius: 0.125rem;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--aja-danger-bg);
+  color: var(--aja-danger);
 }
 .aja-pre {
   white-space: pre-wrap;
@@ -264,6 +271,13 @@
 }
 .aja-bold {
   font-weight: 700;
+}
+.aja-markdown a {
+  color: var(--aja-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
 }
 
 .aja-action-button {
@@ -365,7 +379,7 @@
   gap: 0.375rem;
   border: 0;
   background: var(--aja-primary);
-  color: #fff;
+  color: var(--aja-on-primary);
 }
 .aja-card__approve:hover {
   background: var(--aja-primary-dark);
@@ -394,13 +408,13 @@
   color: var(--aja-muted-fg);
 }
 .aja-card__status--ok {
-  color: #047857;
+  color: var(--aja-ok);
 }
 .aja-card__status--warn {
-  color: #b45309;
+  color: var(--aja-warn);
 }
 .aja-card__status--bad {
-  color: #b91c1c;
+  color: var(--aja-danger);
 }
 
 .aja-thinking {
@@ -496,7 +510,7 @@
   border: 0;
   border-radius: 0.5rem;
   background: var(--aja-primary);
-  color: #fff;
+  color: var(--aja-on-primary);
   cursor: pointer;
   transition: background-color 150ms;
 }
@@ -533,7 +547,7 @@
 .aja-attach-error {
   margin: 0 0 0.5rem;
   font-size: 12px;
-  color: #b42318;
+  color: var(--aja-danger);
 }
 .aja-history {
   position: absolute;
@@ -779,7 +793,7 @@
 }
 .aja-rate__button[aria-pressed="true"] {
   opacity: 1;
-  color: #000;
+  color: var(--aja-fg);
 }
 .aja-rate__button[aria-pressed="true"] svg {
   fill: currentColor;
