@@ -42,9 +42,6 @@ async function ensureSchema(pool) {
     if (!(await hasColumn(db, 'bookings', 'sms_soon_sent'))) {
         await run('ALTER TABLE bookings ADD COLUMN sms_soon_sent TINYINT(1) NOT NULL DEFAULT 0', 'added bookings.sms_soon_sent');
     }
-    if (!(await hasColumn(db, 'phone_verifications', 'id'))) {
-        await run(PHONE_VERIFICATIONS_TABLE, 'added phone_verifications table');
-    }
     if (!(await hasColumn(db, 'activity_log', 'id'))) {
         await run(ACTIVITY_LOG_TABLE, 'added activity_log table');
     }
@@ -52,16 +49,6 @@ async function ensureSchema(pool) {
         await run(AI_USAGE_TABLE, 'added ai_usage table');
     }
 }
-
-const PHONE_VERIFICATIONS_TABLE = `CREATE TABLE IF NOT EXISTS phone_verifications (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    phone CHAR(9) NOT NULL,
-    code_hash CHAR(64) NOT NULL,
-    expires_at BIGINT NOT NULL,
-    attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    created_at BIGINT NOT NULL,
-    INDEX idx_phone_verifications_phone (phone, created_at)
-)`;
 
 // Devices that asked for a notification when a waiting guest's turn comes (Web Push).
 const PUSH_SUBSCRIPTIONS_TABLE = `CREATE TABLE IF NOT EXISTS push_subscriptions (

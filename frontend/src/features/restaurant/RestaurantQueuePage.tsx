@@ -228,10 +228,10 @@ export default function RestaurantQueuePage() {
                         {busyId === current.id ? pick('Updating...', 'جارٍ التحديث...') : `✓ ${pick('Arrived', 'حضر')}`}
                       </button>
                       <button type="button" className="btn btn-glass btn-sm" disabled={busyId !== null} onClick={() => changeStatus(current, 'requeue')}>{pick('Move to the end', 'تأجيل لآخر الطابور')}</button>
-                      {current.phone && <a className="btn btn-glass btn-sm" href={`tel:${current.phone}`}>📞 {pick('Call', 'اتصال')}</a>}
                       <button type="button" className="btn btn-glass btn-sm restaurant-no-show" disabled={busyId !== null} onClick={() => changeStatus(current, 'cancelled', pick(`${guestName(current, pick)} didn't show up? They will be removed from the queue.`, `${guestName(current, pick)} ما حضر؟ بيتم حذفه من الطابور.`))}>{pick('No-show', 'ما حضر')}</button>
                     </>
                   )}
+                  {current.phone && <a className="btn btn-glass btn-sm" href={`tel:${current.phone}`}>📞 {pick('Call the guest', 'اتصال بالزبون')}</a>}
                 </div>
               </>
             ) : (

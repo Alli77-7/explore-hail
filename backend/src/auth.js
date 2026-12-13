@@ -116,21 +116,6 @@ function requireAdmin(req, res, next) {
     next();
 }
 
-// A guest who confirmed their phone with an SMS code gets this token, so they are not asked
-// again on this device for a while. It proves the phone only; it grants no account access.
-const PHONE_TOKEN_DAYS = 30;
-function issuePhoneToken(phone) {
-    return jwt.sign({ phone, purpose: 'phone' }, JWT_SECRET, { expiresIn: `${PHONE_TOKEN_DAYS}d`, algorithm: 'HS256' });
-}
-
-function verifiedPhone(token) {
-    if (typeof token !== 'string' || !token) return null;
-    try {
-        const payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-        return payload.purpose === 'phone' ? payload.phone : null;
-    } catch { return null; }
-}
-
 // Comparing against this when the username doesn't exist makes a wrong username take as long
 // as a wrong password, so response times don't reveal which usernames exist.
 const DUMMY_HASH = bcrypt.hashSync('no-such-user-placeholder', 12);
@@ -138,4 +123,4 @@ async function verifyPassword(password, hash) {
     return bcrypt.compare(String(password), hash || DUMMY_HASH);
 }
 
-module.exports = { issuePhoneToken, verifiedPhone, PHONE_TOKEN_DAYS, issueToken, setSessionCookie, clearSessionCookie, requireAuth, requireProvider, requireAdmin, verifyPassword, roleOf, useSessionDatabase };
+module.exports = { issueToken, setSessionCookie, clearSessionCookie, requireAuth, requireProvider, requireAdmin, verifyPassword, roleOf, useSessionDatabase };

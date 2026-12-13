@@ -1,0 +1,9 @@
+# Only what the letter recognition service needs at run time (src/app.py).
+# torch and torchvision are installed separately from the CPU index (see ai/Dockerfile).
+# The full list for training and tests is requirements.txt.
+fastapi>=0.110.0
+uvicorn>=0.28.0
+python-multipart>=0.0.9
+pillow>=10.0.0
+numpy>=1.24.0
+opencv-python-headless

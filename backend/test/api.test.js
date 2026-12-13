@@ -74,31 +74,22 @@ function booking(serviceId, extra = {}) {
     return { serviceId, fullName: 'Test Guest', email: `guest${phoneCounter}@example.com`, phone: nextPhone(), guests: '2', notes: '', ...extra };
 }
 
-// Goes through the SMS check like a guest would (the console SMS provider returns the code).
-async function phoneToken(phone) {
-    const started = await api('POST', '/api/phone/verify/start', { body: { phone } });
-    assert.equal(started.status, 200, started.text);
-    const checked = await api('POST', '/api/phone/verify/check', { body: { phone, code: started.body.devCode } });
-    assert.equal(checked.status, 200, checked.text);
-    return checked.body.phoneToken;
-}
-
-// A verified guest joining the test restaurant's queue.
+// A guest joining the test restaurant's queue.
 async function joinQueue(extra = {}) {
     const phone = extra.phone || nextPhone();
-    const body = { serviceId: 'food-staff', phone, guests: '2', phoneToken: await phoneToken(phone), ...extra };
+    const body = { serviceId: 'food-staff', phone, guests: '2', ...extra };
     return { phone, result: await api('POST', '/api/bookings', { body }) };
 }
 
-// Text messages the server "sent" (the console provider prints them) to a 05XXXXXXXX number.
-const smsSentTo = (phone) => serverOutput.split(/\r?\n/).filter(line => line.includes(`[sms → +966${phone.slice(1)}]`));
+// Notifications and emails the server "sent" (the console drivers print them).
+const pushSentTo = (bookingId) => serverOutput.split(/\r?\n/).filter(line => line.includes(`[push → booking #${bookingId}]`));
+const emailsTo = (address) => serverOutput.split(/\r?\n/).filter(line => line.includes(`[email → ${address}]`));
+const subscription = (n) => ({ endpoint: `https://push.example.com/send/device-${n}`, keys: { p256dh: 'BPublicKeyForTests', auth: 'authSecret' } });
 
 async function waitFor(check, message) {
     for (let attempt = 0; attempt < 25 && !check(); attempt++) await new Promise(resolve => setTimeout(resolve, 40));
     assert.ok(check(), message);
 }
-
-const otherCode = (code) => String((Number(code) + 1) % 10000).padStart(4, "0");
 
 // Serves everyone still waiting at the test restaurant, except the bookings listed in keep.
 async function clearQueue(token, keep = []) {
@@ -120,7 +111,7 @@ before(async () => {
     );
     await connection.end();
 
-    server = await startServer(PORT, { PHONE_VERIFICATION: 'sms', QUEUE_JOIN_IP_LIMIT: '1000', BOOKING_IP_LIMIT: '1000', LOOKUP_FAIL_LIMIT: '1000' }, chunk => { serverOutput += chunk; });
+    server = await startServer(PORT, { QUEUE_JOIN_IP_LIMIT: '1000', BOOKING_IP_LIMIT: '1000', LOOKUP_FAIL_LIMIT: '1000' }, chunk => { serverOutput += chunk; });
     const result = await login(ADMIN.username, ADMIN.password);
     assert.equal(result.status, 200, 'admin login');
     adminToken = result.body.token;
@@ -128,13 +119,13 @@ before(async () => {
 
 after(() => { server?.kill(); });
 
-// Starts the API against the test database. SMS and push messages are only printed (console drivers).
+// Starts the API against the test database. Push messages and emails are only printed (console drivers).
 async function startServer(port, extraEnv, onOutput, readyPath = '/', readyStatus = 200) {
     let output = '';
     const child = spawn(process.execPath, [path.join(__dirname, '../src/server.js')], {
         env: {
             ...process.env, DB_NAME: TEST_DB, PORT: String(port), DATABASE_MODE: 'mysql', NODE_ENV: 'test', GOOGLE_MAPS_API_KEY: '', AI_API_KEY: '',
-            SMS_PROVIDER: 'console', PUSH_DRIVER: 'console', PHONE_VERIFY_IP_LIMIT: '1000', PUBLIC_SITE_URL: '', JWT_SECRET: TEST_JWT_SECRET,
+            EMAIL_PROVIDER: 'console', PUSH_DRIVER: 'console', PUBLIC_SITE_URL: '', JWT_SECRET: TEST_JWT_SECRET,
             AI_SERVICE_URL: `http://127.0.0.1:${PORT + 7}`, // nothing listens there: no real AI service in tests
             ...extraEnv,
         },
@@ -459,6 +450,27 @@ describe('Bookings', () => {
         assert.equal(ok.status, 201);
     });
 
+    test('a guest who gives an email gets a receipt and the provider\'s answer', async () => {
+        const hotel = await login('hotel-staff', 'hotel-password');
+        const stay = { roomType: 'studio', checkIn: isoDate(6), checkOut: isoDate(8) };
+        const accepted = booking('hotel-staff', { ...stay, email: 'accepted.guest@example.com' });
+        const made = await api('POST', '/api/bookings', { body: accepted });
+        assert.equal(made.status, 201, made.text);
+        await waitFor(() => emailsTo('accepted.guest@example.com').some(line => line.includes(`استلمنا طلبك #${made.body.bookingId}`)), 'receipt sent');
+        await api('PATCH', `/api/provider/bookings/${made.body.bookingId}`, { token: hotel.body.token, body: { status: 'confirmed' } });
+        await waitFor(() => emailsTo('accepted.guest@example.com').some(line => line.includes('تم قبول طلبك') && line.includes(isoDate(6))), 'acceptance sent');
+
+        const camp = await login('camp-staff', 'new-camp-password');
+        const declined = await api('POST', '/api/bookings', { body: booking('desert-camp', { date: isoDate(6), email: 'declined.guest@example.com' }) });
+        await api('PATCH', `/api/provider/bookings/${declined.body.bookingId}`, { token: camp.body.token, body: { status: 'cancelled' } });
+        await waitFor(() => emailsTo('declined.guest@example.com').some(line => line.includes('تعذّر قبول طلبك')), 'a declined request reads as declined');
+
+        const noEmail = await api('POST', '/api/bookings', { body: booking('desert-camp', { email: undefined, date: isoDate(6) }) });
+        assert.equal(noEmail.status, 201);
+        await new Promise(resolve => setTimeout(resolve, 150));
+        assert.ok(!serverOutput.includes(`#${noEmail.body.bookingId} -`), 'no email without an address');
+    });
+
     test('the same phone cannot hold two active bookings at one place', async () => {
         const request = booking('desert-camp', { date: isoDate(5) });
         assert.equal((await api('POST', '/api/bookings', { body: request })).status, 201);
@@ -476,54 +488,6 @@ describe('Bookings', () => {
         assert.equal(listed.waiting, 0);
     });
 
-    test('phone verification: an SMS code is needed to join, and works once for that number only', async () => {
-        const staff = await login('food-staff', 'food-password');
-        await api('PATCH', '/api/provider/queue', { token: staff.body.token, body: { open: true } });
-        assert.equal((await api('POST', '/api/phone/verify/start', { body: { phone: '12345' } })).body.code, 'INVALID_PHONE');
-
-        const phone = nextPhone();
-        const started = await api('POST', '/api/phone/verify/start', { body: { phone } });
-        assert.equal(started.status, 200, started.text);
-        assert.match(started.body.devCode, /^\d{4}$/);
-        await waitFor(() => smsSentTo(phone).length === 1, 'code sent by SMS');
-        assert.ok(smsSentTo(phone)[0].includes(started.body.devCode));
-        const resend = await api('POST', '/api/phone/verify/start', { body: { phone } });
-        assert.equal(resend.status, 429);
-        assert.equal(resend.body.code, 'RESEND_TOO_SOON');
-
-        const wrong = await api('POST', '/api/phone/verify/check', { body: { phone, code: otherCode(started.body.devCode) } });
-        assert.equal(wrong.status, 400);
-        assert.equal(wrong.body.attemptsLeft, 4);
-
-        const noToken = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '2' } });
-        assert.equal(noToken.status, 401);
-        assert.equal(noToken.body.code, 'PHONE_NOT_VERIFIED');
-
-        const checked = await api('POST', '/api/phone/verify/check', { body: { phone, code: started.body.devCode } });
-        assert.equal(checked.status, 200, checked.text);
-        assert.equal((await api('POST', '/api/phone/verify/check', { body: { phone, code: started.body.devCode } })).body.code, 'CODE_EXPIRED', 'a code works once');
-
-        const someoneElse = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone: nextPhone(), guests: '2', phoneToken: checked.body.phoneToken } });
-        assert.equal(someoneElse.status, 401, 'the token proves one number only');
-        const joined = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '2', phoneToken: checked.body.phoneToken } });
-        assert.equal(joined.status, 201, joined.text);
-
-        await api('PATCH', `/api/provider/bookings/${joined.body.bookingId}`, { token: staff.body.token, body: { status: 'served' } });
-        await api('PATCH', '/api/provider/queue', { token: staff.body.token, body: { open: false } });
-    });
-
-    test('five wrong codes lock the code', async () => {
-        const phone = nextPhone();
-        const started = await api('POST', '/api/phone/verify/start', { body: { phone } });
-        const wrongCode = otherCode(started.body.devCode);
-        for (let tries = 4; tries >= 0; tries--) {
-            assert.equal((await api('POST', '/api/phone/verify/check', { body: { phone, code: wrongCode } })).body.attemptsLeft, tries);
-        }
-        const locked = await api('POST', '/api/phone/verify/check', { body: { phone, code: started.body.devCode } });
-        assert.equal(locked.status, 429);
-        assert.equal(locked.body.code, 'TOO_MANY_ATTEMPTS');
-    });
-
     test('staff open the queue; guests join with only a phone and party size', async () => {
         const staff = await login('food-staff', 'food-password');
         const opened = await api('PATCH', '/api/provider/queue', { token: staff.body.token, body: { open: true } });
@@ -532,8 +496,7 @@ describe('Bookings', () => {
         assert.equal((await api('PATCH', '/api/provider/queue', { token: staff.body.token, body: { open: 'yes' } })).status, 400);
 
         const phone = nextPhone();
-        const token = await phoneToken(phone);
-        const joined = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '12', notes: 'window seat', phoneToken: token } });
+        const joined = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '12', notes: 'window seat' } });
         assert.equal(joined.status, 201, joined.text);
         assert.equal(joined.body.ahead, 0);
         assert.equal(joined.body.queuePosition, 1);
@@ -550,7 +513,7 @@ describe('Bookings', () => {
         assert.equal(row.source, 'online');
 
         // Same phone again returns the existing place so the guest can see it.
-        const again = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '2', phoneToken: token } });
+        const again = await api('POST', '/api/bookings', { body: { serviceId: 'food-staff', phone, guests: '2' } });
         assert.equal(again.status, 409);
         assert.equal(again.body.bookingId, joined.body.bookingId);
 
@@ -631,7 +594,7 @@ describe('Bookings', () => {
         await clearQueue(staff.body.token);
     });
 
-    test('guests see groups, people and minutes ahead; staff call, send back and drop no-shows; guests get texts', async () => {
+    test('guests see groups, people and minutes ahead; staff call, send back and drop no-shows; guests get notified', async () => {
         const staff = await login('food-staff', 'food-password');
         const token = staff.body.token;
         await clearQueue(token);
@@ -646,11 +609,16 @@ describe('Bookings', () => {
         assert.equal(cPlace.ahead, 2);
         assert.equal(cPlace.ahead_people, 7);
         assert.equal(cPlace.wait_minutes, 14);
+        for (const [guest, device] of [[a, 11], [b, 12], [c, 13]]) {
+            const subscribed = await api('POST', `/api/bookings/${guest.result.body.bookingId}/push`, { body: { phone: guest.phone, subscription: subscription(device) } });
+            assert.equal(subscribed.status, 201, subscribed.text);
+        }
+        const notified = (guest, words) => pushSentTo(guest.result.body.bookingId).filter(line => line.includes(words));
 
-        // Calling A texts them, and B (now at the front of those waiting) hears their turn is close.
+        // Calling A notifies them, and B (now at the front of those waiting) hears their turn is close.
         await api('PATCH', `/api/provider/bookings/${a.result.body.bookingId}`, { token, body: { status: 'next' } });
-        await waitFor(() => smsSentTo(a.phone).some(line => line.includes('حان دورك')), 'A is told it is their turn');
-        await waitFor(() => smsSentTo(b.phone).some(line => line.includes('دورك قرّب')), 'B is told their turn is close');
+        await waitFor(() => notified(a, 'حان دورك').length > 0, 'A is told it is their turn');
+        await waitFor(() => notified(b, 'دورك قرّب').length > 0, 'B is told their turn is close');
         const calledRow = (await api('GET', '/api/provider/bookings', { token })).body.find(row => row.id === a.result.body.bookingId);
         assert.ok(Number(calledRow.called_seconds_ago) >= 0, 'staff see how long ago they called');
 
@@ -660,13 +628,13 @@ describe('Bookings', () => {
         assert.equal((await look(a)).ahead, 2, 'A is behind B and C now');
         assert.equal((await look(c)).ahead, 1);
 
-        // B doesn't show up: removed. C moves to the front and is texted once.
+        // B doesn't show up: removed. C moves to the front and is told once.
         await api('PATCH', `/api/provider/bookings/${b.result.body.bookingId}`, { token, body: { status: 'cancelled' } });
-        await waitFor(() => smsSentTo(c.phone).some(line => line.includes('دورك قرّب')), 'C is told their turn is close');
+        await waitFor(() => notified(c, 'دورك قرّب').length > 0, 'C is told their turn is close');
         await api('PATCH', `/api/provider/bookings/${c.result.body.bookingId}`, { token, body: { status: 'next' } });
         await new Promise(resolve => setTimeout(resolve, 200));
-        assert.equal(smsSentTo(b.phone).filter(line => line.includes('دورك قرّب')).length, 1, 'no repeated alerts');
-        assert.equal(smsSentTo(c.phone).filter(line => line.includes('دورك قرّب')).length, 1, 'no repeated alerts');
+        assert.equal(notified(b, 'دورك قرّب').length, 1, 'no repeated alerts');
+        assert.equal(notified(c, 'دورك قرّب').length, 1, 'no repeated alerts');
 
         await clearQueue(token);
         await api('PATCH', '/api/provider/queue', { token, body: { minutesPerGroup: 10 } });
@@ -811,15 +779,11 @@ describe('Sign-in protection', () => {
     });
 });
 
-describe('Guest alerts without SMS', () => {
-    const pushSentTo = (bookingId) => serverOutput.split(/\r?\n/).filter(line => line.includes(`[push → booking #${bookingId}]`));
-    const subscription = (n) => ({ endpoint: `https://push.example.com/send/device-${n}`, keys: { p256dh: 'BPublicKeyForTests', auth: 'authSecret' } });
-
-    test('the booking page learns whether to verify phones and gets the push key', async () => {
+describe('Guest alerts', () => {
+    test('the booking page gets the push key', async () => {
         const config = await api('GET', '/api/guest-alerts/config');
         assert.equal(config.status, 200);
-        assert.equal(config.body.phoneVerification, true);
-        assert.equal(config.body.sms, false, 'console driver does not really send texts');
+        assert.deepEqual(Object.keys(config.body), ['pushKey']);
         assert.match(config.body.pushKey, /^[A-Za-z0-9_-]{40,}$/);
     });
 
@@ -851,10 +815,10 @@ describe('Guest alerts without SMS', () => {
         assert.equal(done.status, 409, 'finished bookings take no new subscriptions');
     });
 
-    describe('with PHONE_VERIFICATION=off', () => {
+    describe('joining limits', () => {
         const OPEN_PORT = PORT + 1;
         let openServer;
-        before(async () => { openServer = await startServer(OPEN_PORT, { PHONE_VERIFICATION: 'off', QUEUE_JOIN_IP_LIMIT: '3' }); });
+        before(async () => { openServer = await startServer(OPEN_PORT, { QUEUE_JOIN_IP_LIMIT: '3' }); });
         after(() => openServer?.kill());
 
         test('guests join with just their number, a few times an hour per device', async () => {
@@ -862,8 +826,6 @@ describe('Guest alerts without SMS', () => {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ serviceId: 'food-staff', phone, guests: '2' }),
             }).then(async response => ({ status: response.status, body: await response.json() }));
-            const config = await fetch(`http://localhost:${OPEN_PORT}/api/guest-alerts/config`).then(response => response.json());
-            assert.equal(config.phoneVerification, false);
             assert.equal((await join('123')).status, 400, 'still a Saudi mobile');
             for (let i = 0; i < 3; i++) assert.equal((await join(nextPhone())).status, 201);
             const blocked = await join(nextPhone());

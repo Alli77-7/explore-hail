@@ -1,0 +1,4 @@
+# Files read inside Linux containers must keep LF line endings, even on a Windows checkout.
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+**/Dockerfile text eol=lf

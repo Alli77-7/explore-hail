@@ -98,17 +98,6 @@ CREATE TABLE bookings (
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
--- SMS codes that confirm a guest owns the phone number they join a restaurant queue with.
-CREATE TABLE phone_verifications (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    phone CHAR(9) NOT NULL,
-    code_hash CHAR(64) NOT NULL,
-    expires_at BIGINT NOT NULL,
-    attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    created_at BIGINT NOT NULL,
-    INDEX idx_phone_verifications_phone (phone, created_at)
-);
-
 -- Devices that asked for a notification when a waiting guest's turn comes (Web Push).
 CREATE TABLE push_subscriptions (
     id INT AUTO_INCREMENT PRIMARY KEY,

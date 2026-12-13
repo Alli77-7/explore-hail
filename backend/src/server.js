@@ -13,9 +13,10 @@ const { parsePreferences, generatePlan } = require("./planner/aiPlanner");
 const seedAttractions = require("./data/attractions.json");
 const { getCatalog } = require("./planner/catalog");
 const { startGoogleRatingScheduler, syncGoogleRatings, linkGooglePlace, isGoogleMapsUrl } = require("./services/googleRatings");
-const { issueToken, setSessionCookie, clearSessionCookie, requireAuth, requireProvider, requireAdmin, verifyPassword, verifiedPhone, roleOf, useSessionDatabase } = require("./auth");
-const { registerPhoneVerification, saudiMobile } = require("./phoneVerification");
-const { createGuestAlerts, PHONE_VERIFICATION } = require("./guestAlerts");
+const { issueToken, setSessionCookie, clearSessionCookie, requireAuth, requireProvider, requireAdmin, verifyPassword, roleOf, useSessionDatabase } = require("./auth");
+const { saudiMobile } = require("./phone");
+const { createGuestAlerts } = require("./guestAlerts");
+const { sendBookingReceivedEmail, sendBookingStatusEmail } = require("./email");
 const { createLimiter } = require("./rateLimit");
 const { registerInscriptionRoutes } = require("./inscriptions");
 const { registerAdminAccountRoutes } = require("./adminAccounts");
@@ -130,7 +131,7 @@ const MINUTE = 60 * 1000;
 // provider with requests by changing the phone number each time.
 const bookingsPerPhone = createLimiter({ windowMs: 10 * MINUTE, max: 10 });
 const bookingsPerAddress = createLimiter({ windowMs: 10 * MINUTE, max: envNumber('BOOKING_IP_LIMIT', 20) });
-// Without SMS verification anyone can type any number, so one device or network may only
+// Phones are not verified, so anyone can type any number: one device or network may only
 // join a few restaurant queues an hour (QUEUE_JOIN_IP_LIMIT, default 6).
 const queueJoins = createLimiter({ windowMs: 60 * MINUTE, max: envNumber('QUEUE_JOIN_IP_LIMIT', 6) });
 // A booking is found with its number and the phone. Wrong guesses are counted per address, so
@@ -186,7 +187,6 @@ app.param('id', (req, res, next, value) => {
     res.status(404).json({ error: 'Not found' });
 });
 
-registerPhoneVerification(app, db, requireDatabase);
 const { alertGuest, register: registerGuestAlerts } = createGuestAlerts(db);
 registerGuestAlerts(app, requireDatabase, guestLookupGuard, findGuestBooking, normalizePhone);
 
@@ -332,10 +332,10 @@ async function queueAhead(connection, providerId, queuePosition) {
 
 const placeName = (provider) => provider.name_ar || provider.business_name;
 const SITE_URL = (process.env.PUBLIC_SITE_URL || '').replace(/\/$/, '');
-const trackLink = SITE_URL ? `\n${SITE_URL}/booking-status` : '';
 
 // Tell the parties at the front of a restaurant queue that their turn is close, once each.
 // Runs after the queue moves (a guest served, called, removed or sent back).
+// bookings.sms_soon_sent marks that this alert went out (the name is from when it was a text).
 async function notifyQueueAlmostThere(providerId) {
     const pool = db.promise();
     const [front] = await pool.execute(
@@ -352,7 +352,6 @@ async function notifyQueueAlmostThere(providerId) {
         alertGuest(booking, {
             title: `دورك قرّب في ${placeName(booking)}`,
             body: 'خلك قريب من المطعم، بننبهك أول ما ينادونك.',
-            sms: `دورك قرّب في ${placeName(booking)}. خلك قريب، بنرسل لك أول ما ينادونك (رقم طلبك #${booking.id}).${trackLink}`,
         });
     }
 }
@@ -411,7 +410,7 @@ app.post(["/api/bookings", "/api/booking"], async (req, res) => {
         // Locking the provider row serialises bookings per provider, so two requests can't
         // both pass the duplicate check or receive the same queue number.
         const [providers] = await connection.execute(
-            "SELECT id, category, queue_open FROM service_providers WHERE slug = ? LIMIT 1 FOR UPDATE",
+            "SELECT id, category, queue_open, business_name, name_ar FROM service_providers WHERE slug = ? LIMIT 1 FOR UPDATE",
             [serviceId]
         );
         const provider = providers[0];
@@ -424,14 +423,9 @@ app.post(["/api/bookings", "/api/booking"], async (req, res) => {
         if (!isRestaurant && !name) return fail(400, { error: "Name is required" });
         if (!isRestaurant && partySize > 4) return fail(400, { error: "Invalid booking details" });
         if (isRestaurant && !provider.queue_open) return fail(409, { code: "QUEUE_CLOSED", error: "There is no waiting list right now; walk straight in" });
-        // With PHONE_VERIFICATION=sms a queue place is held by a phone the guest proved with an
-        // SMS code, so nobody can join (or receive texts) with someone else's number.
         if (isRestaurant && !saudiMobile(phone)) return fail(400, { code: "INVALID_PHONE", error: "Enter a Saudi mobile number (05XXXXXXXX)" });
         if (isRestaurant && queueJoins.blocked(req.ip)) {
             return fail(429, { code: "TOO_MANY_JOINS", error: "Too many waiting lists joined from this device. Please try again later." });
-        }
-        if (isRestaurant && PHONE_VERIFICATION && verifiedPhone(req.body.phoneToken) !== saudiMobile(phone)) {
-            return fail(401, { code: "PHONE_NOT_VERIFIED", error: "Confirm your phone number first" });
         }
         if (isHotel && (!hasStay || !Object.hasOwn(ROOM_PRICES, roomType))) return fail(400, { error: "Hotel stay details are required" });
         if (!isHotel && hasStay) return fail(400, { error: "Stay dates only apply to hotels" });
@@ -450,6 +444,7 @@ app.post(["/api/bookings", "/api/booking"], async (req, res) => {
 
         // An email is optional. When given, the booking is attached to that tourist account.
         let touristId = null;
+        let emailTo = null;
         if (normalizedEmail) {
             const [tourists] = await connection.execute('SELECT id, user_type FROM users WHERE email = ? LIMIT 1', [normalizedEmail]);
             // A staff or admin address is never attached to a guest booking. The booking still goes
@@ -457,6 +452,7 @@ app.post(["/api/bookings", "/api/booking"], async (req, res) => {
             // which addresses belong to staff accounts.
             const staffEmail = tourists[0] && tourists[0].user_type !== 'tourist';
             touristId = staffEmail ? null : tourists[0]?.id ?? null;
+            emailTo = staffEmail ? null : normalizedEmail;
             if (!touristId && !staffEmail) {
                 const passwordHash = await bcrypt.hash(randomUUID(), 10);
                 const [tourist] = await connection.execute(
@@ -476,6 +472,13 @@ app.post(["/api/bookings", "/api/booking"], async (req, res) => {
         const place = isRestaurant ? await queueAhead(connection, provider.id, queuePosition) : null;
         await connection.commit();
         if (isRestaurant) queueJoins.record(req.ip);
+        // Waiting lists are followed live on the ticket; other requests get a receipt by email.
+        if (!isRestaurant && emailTo) {
+            sendBookingReceivedEmail(emailTo, {
+                id: bookingResult.insertId, placeName: placeName(provider), guestName: name,
+                date: isHotel ? null : date, checkIn: isHotel ? checkIn : null, checkOut: isHotel ? checkOut : null,
+            });
+        }
         res.status(201).json({ bookingId: bookingResult.insertId, status: "pending", queuePosition: place ? place.ahead + 1 : null, ahead: place?.ahead ?? null, aheadPeople: place?.aheadPeople ?? null, waitMinutes: place?.waitMinutes ?? null });
     } catch (err) {
         if (connection) await connection.rollback().catch(() => {});
@@ -908,7 +911,7 @@ app.get("/api/provider/bookings", requireAuth, requireProvider, requireDatabase,
     } catch (error) { console.error('Provider bookings failed:', error.message); res.status(500).json({ error: 'Failed to load bookings' }); }
 });
 
-// Staff move a booking along. For a restaurant queue: 'confirmed' calls the guest (push / SMS),
+// Staff move a booking along. For a restaurant queue: 'confirmed' calls the guest (push),
 // 'completed' marks them served, 'cancelled' removes them (also used for no-shows), and
 // 'requeue' sends a guest who isn't here yet to the back of the line.
 app.patch("/api/provider/bookings/:id", requireAuth, requireProvider, requireDatabase, async (req, res) => {
@@ -923,8 +926,10 @@ app.patch("/api/provider/bookings/:id", requireAuth, requireProvider, requireDat
         connection = await db.promise().getConnection();
         await connection.beginTransaction();
         const [rows] = await connection.execute(
-            `SELECT b.id, b.status, b.phone, b.provider_id, sp.category, sp.business_name, sp.name_ar
+            `SELECT b.id, b.status, b.phone, b.provider_id, b.guest_name, b.booking_date, b.check_in_date, b.check_out_date,
+                    sp.category, sp.business_name, sp.name_ar, u.email
              FROM bookings b JOIN service_providers sp ON sp.id = b.provider_id
+             LEFT JOIN users u ON u.id = b.tourist_id
              WHERE b.id = ? AND (? IS NULL OR sp.slug = ?) FOR UPDATE`,
             [bookingId, providerSlug, providerSlug],
         );
@@ -958,10 +963,18 @@ app.patch("/api/provider/bookings/:id", requireAuth, requireProvider, requireDat
                 alertGuest(booking, {
                     title: `حان دورك في ${placeName(booking)}! 🎉`,
                     body: `تفضّل للاستقبال وقل لهم رقم طلبك #${booking.id}.`,
-                    sms: `حان دورك في ${placeName(booking)}! تفضّل للاستقبال وقل لهم رقم طلبك #${booking.id}.`,
                 });
             }
             notifyQueueAlmostThere(booking.provider_id).catch(error => console.error('Queue alert failed:', error.message));
+        } else if (booking.email && (status === 'confirmed' || status === 'cancelled') && booking.status !== status) {
+            // Declining a request that was never accepted reads as "rejected", not "cancelled".
+            const answer = status === 'cancelled' && booking.status === 'pending' ? 'rejected' : status;
+            sendBookingStatusEmail(booking.email, {
+                id: booking.id, placeName: placeName(booking), guestName: booking.guest_name,
+                date: booking.booking_date ? String(booking.booking_date).slice(0, 10) : null,
+                checkIn: booking.check_in_date ? String(booking.check_in_date).slice(0, 10) : null,
+                checkOut: booking.check_out_date ? String(booking.check_out_date).slice(0, 10) : null,
+            }, answer);
         }
     } catch (error) {
         if (connection) await connection.rollback().catch(() => {});

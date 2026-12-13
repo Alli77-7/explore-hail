@@ -6,7 +6,7 @@
 import { lookupBooking } from './bookingStatus';
 import { saveTicket, type SavedTicket } from './queueTickets';
 
-export type AlertConfig = { phoneVerification: boolean; sms: boolean; pushKey: string | null };
+export type AlertConfig = { pushKey: string | null };
 export type PushState = 'on' | 'off' | 'denied' | 'ios-install' | 'unsupported';
 
 let configRequest: Promise<AlertConfig> | null = null;
@@ -15,7 +15,7 @@ export function getAlertConfig(): Promise<AlertConfig> {
     .then(response => (response.ok ? response.json() : Promise.reject(new Error('config'))))
     .catch(() => {
       configRequest = null;
-      return { phoneVerification: false, sms: false, pushKey: null };
+      return { pushKey: null };
     });
   return configRequest;
 }

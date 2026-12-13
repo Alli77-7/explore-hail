@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/layout/PageHeader/PageHeader';
 import { useLanguage } from '../../hooks/useLanguage';
 import { lookupBooking, type BookingStatus } from '../../services/bookingStatus';
@@ -17,7 +18,10 @@ const statusLabels: Record<BookingStatus['status'], { ar: string; en: string }> 
 
 export default function BookingStatusPage() {
   const { lang } = useLanguage();
-  const [bookingId, setBookingId] = useState('');
+  // The link in a booking email opens this page with the number filled in (?id=123); the phone
+  // is never put in the link, the guest types it.
+  const [searchParams] = useSearchParams();
+  const [bookingId, setBookingId] = useState(() => (/^\d{1,10}$/.test(searchParams.get('id') ?? '') ? searchParams.get('id')! : ''));
   const [phone, setPhone] = useState('');
   const [booking, setBooking] = useState<BookingStatus | null>(null);
   const [error, setError] = useState('');

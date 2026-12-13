@@ -1,0 +1,8 @@
+.venv
+dataset
+outputs
+tests
+.pytest_cache
+**/__pycache__
+models/*backup*
+models/real_*

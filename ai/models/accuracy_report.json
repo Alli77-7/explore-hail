@@ -1,36 +1,37 @@
 {
  "classes": {
   "alef": {
-   "right": 91,
+   "right": 90,
    "count": 100,
    "confused_with": {
-    "teh": 1,
-    "sad": 3,
-    "heh": 1,
+    "teh": 2,
+    "sad": 2,
+    "heh": 2,
     "khah": 3,
     "none": 1
    }
   },
   "beh": {
-   "right": 89,
-   "count": 100,
-   "confused_with": {
-    "reh": 2,
-    "lam": 2,
-    "meem": 2,
-    "dad": 1,
-    "kaf": 2,
-    "hah": 2
-   }
-  },
-  "teh": {
    "right": 91,
    "count": 100,
    "confused_with": {
+    "reh": 2,
     "lam": 1,
-    "khah": 2,
-    "feh": 1,
     "shin": 1,
+    "noon": 1,
+    "kaf": 2,
+    "ghain": 1,
+    "meem": 1
+   }
+  },
+  "teh": {
+   "right": 92,
+   "count": 100,
+   "confused_with": {
+    "lam": 1,
+    "khah": 1,
+    "feh": 1,
+    "theh": 1,
     "dal": 1,
     "alef": 1,
     "none": 1,
@@ -38,16 +39,15 @@
    }
   },
   "theh": {
-   "right": 87,
+   "right": 86,
    "count": 100,
    "confused_with": {
     "yeh": 3,
     "lam": 1,
-    "noon": 3,
+    "dal": 5,
+    "noon": 1,
+    "shin": 2,
     "reh": 1,
-    "qaf": 1,
-    "shin": 1,
-    "dal": 2,
     "sad": 1
    }
   },
@@ -59,76 +59,77 @@
     "feh": 1,
     "sin": 1,
     "yeh": 1,
-    "ain": 4,
-    "ghain": 2,
+    "ain": 3,
+    "ghain": 3,
     "beh": 1,
     "hah": 1
    }
   },
   "hah": {
-   "right": 94,
+   "right": 93,
    "count": 100,
    "confused_with": {
-    "kaf": 1,
+    "kaf": 2,
     "feh": 1,
     "dal": 1,
     "beh": 3
    }
   },
   "khah": {
-   "right": 80,
+   "right": 77,
    "count": 100,
    "confused_with": {
-    "teh": 8,
+    "teh": 10,
+    "qaf": 1,
     "none": 2,
-    "alef": 5,
-    "heh": 2,
+    "dal": 1,
+    "alef": 6,
     "sin": 1,
-    "feh": 1,
+    "heh": 1,
     "zain": 1
    }
   },
   "dal": {
-   "right": 78,
+   "right": 77,
    "count": 100,
    "confused_with": {
-    "thal": 1,
-    "qaf": 4,
-    "lam": 4,
     "kaf": 1,
-    "yeh": 5,
-    "theh": 2,
-    "none": 3,
+    "qaf": 5,
+    "lam": 4,
+    "shin": 1,
+    "yeh": 7,
+    "none": 2,
     "sin": 1,
+    "theh": 1,
     "waw": 1
    }
   },
   "thal": {
-   "right": 81,
+   "right": 85,
    "count": 100,
    "confused_with": {
     "ain": 1,
-    "meem": 3,
     "hah": 2,
     "waw": 1,
-    "lam": 2,
+    "dal": 2,
     "none": 1,
     "feh": 1,
     "shin": 1,
-    "geem": 1,
-    "dal": 2,
+    "lam": 1,
+    "meem": 1,
     "tah": 3,
     "qaf": 1
    }
   },
   "reh": {
-   "right": 84,
+   "right": 85,
    "count": 100,
    "confused_with": {
-    "waw": 3,
     "ain": 2,
-    "geem": 1,
-    "feh": 4,
+    "waw": 2,
+    "thal": 1,
+    "meem": 1,
+    "feh": 3,
     "ghain": 2,
     "none": 1,
     "kaf": 1,
@@ -136,38 +137,40 @@
    }
   },
   "zain": {
-   "right": 93,
+   "right": 89,
    "count": 100,
    "confused_with": {
     "theh": 2,
-    "lam": 2,
+    "lam": 3,
+    "sin": 2,
     "none": 1,
     "shin": 1,
-    "sin": 1
+    "tah": 1,
+    "teh": 1
    }
   },
   "sin": {
    "right": 86,
    "count": 100,
    "confused_with": {
+    "heh": 5,
     "teh": 1,
+    "lam": 1,
+    "kaf": 2,
     "dal": 3,
-    "heh": 3,
-    "kaf": 3,
-    "noon": 2,
-    "shin": 1,
+    "alef": 1,
     "qaf": 1
    }
   },
   "shin": {
-   "right": 92,
+   "right": 93,
    "count": 100,
    "confused_with": {
-    "dal": 2,
+    "dal": 1,
     "lam": 2,
     "reh": 1,
     "feh": 2,
-    "sad": 1
+    "qaf": 1
    }
   },
   "sad": {
@@ -177,10 +180,10 @@
     "yeh": 2,
     "tah": 1,
     "none": 1,
-    "hah": 1,
+    "teh": 2,
     "feh": 1,
-    "teh": 1,
-    "alef": 3,
+    "alef": 2,
+    "qaf": 1,
     "theh": 2
    }
   },
@@ -190,132 +193,128 @@
    "confused_with": {
     "none": 1,
     "feh": 1,
-    "kaf": 2,
-    "noon": 2
+    "kaf": 1,
+    "noon": 2,
+    "sin": 1
    }
   },
   "tah": {
-   "right": 86,
+   "right": 88,
    "count": 100,
    "confused_with": {
-    "qaf": 3,
-    "noon": 2,
-    "none": 1,
-    "teh": 3,
-    "lam": 1,
-    "kaf": 1,
-    "thal": 1,
+    "none": 2,
+    "qaf": 1,
+    "teh": 4,
+    "noon": 1,
+    "thal": 2,
     "dad": 1,
     "feh": 1
    }
   },
   "ain": {
-   "right": 96,
+   "right": 98,
    "count": 100,
    "confused_with": {
     "reh": 1,
-    "dal": 1,
-    "sin": 1,
-    "noon": 1
+    "theh": 1
    }
   },
   "ghain": {
-   "right": 79,
+   "right": 77,
    "count": 100,
    "confused_with": {
     "lam": 2,
     "theh": 1,
-    "none": 2,
-    "reh": 6,
-    "beh": 4,
+    "none": 3,
+    "reh": 5,
+    "beh": 6,
     "waw": 1,
-    "kaf": 2,
+    "kaf": 1,
     "zain": 1,
-    "noon": 1,
-    "feh": 1
+    "feh": 1,
+    "qaf": 1,
+    "geem": 1
    }
   },
   "feh": {
-   "right": 92,
+   "right": 91,
    "count": 100,
    "confused_with": {
-    "meem": 1,
-    "zain": 2,
-    "sin": 1,
-    "shin": 1,
-    "dad": 1,
     "hah": 1,
+    "meem": 1,
+    "shin": 2,
+    "zain": 1,
+    "sin": 2,
+    "dad": 1,
     "thal": 1
    }
   },
   "qaf": {
-   "right": 83,
+   "right": 85,
    "count": 100,
    "confused_with": {
     "dad": 1,
-    "alef": 1,
-    "none": 1,
-    "dal": 5,
+    "none": 3,
+    "waw": 1,
     "kaf": 2,
+    "shin": 2,
     "yeh": 1,
-    "shin": 1,
-    "ain": 1,
     "feh": 2,
-    "reh": 1,
-    "noon": 1
+    "heh": 2,
+    "dal": 1
    }
   },
   "kaf": {
-   "right": 87,
+   "right": 82,
    "count": 100,
    "confused_with": {
-    "reh": 2,
     "beh": 4,
-    "sin": 2,
+    "lam": 1,
+    "reh": 1,
+    "sin": 6,
+    "ghain": 3,
     "thal": 1,
     "feh": 1,
-    "ghain": 1,
-    "dad": 1,
-    "ain": 1
+    "waw": 1
    }
   },
   "lam": {
-   "right": 91,
+   "right": 93,
    "count": 100,
    "confused_with": {
-    "ghain": 1,
-    "yeh": 2,
+    "heh": 1,
     "noon": 2,
     "shin": 1,
     "beh": 1,
     "none": 1,
-    "reh": 1
+    "yeh": 1
    }
   },
   "meem": {
-   "right": 95,
+   "right": 92,
    "count": 100,
    "confused_with": {
+    "qaf": 1,
     "none": 1,
     "zain": 1,
     "hah": 1,
-    "waw": 1,
+    "reh": 2,
+    "dal": 1,
     "sin": 1
    }
   },
   "noon": {
-   "right": 84,
+   "right": 86,
    "count": 100,
    "confused_with": {
-    "dal": 1,
+    "yeh": 2,
     "zain": 1,
-    "kaf": 1,
     "feh": 1,
-    "lam": 6,
+    "lam": 4,
     "none": 2,
     "shin": 1,
-    "waw": 1,
-    "yeh": 1,
+    "qaf": 1,
+    "ain": 1,
     "khah": 1
    }
   },
@@ -324,56 +323,57 @@
    "count": 100,
    "confused_with": {
     "sin": 6,
+    "teh": 1,
     "dal": 2,
-    "alef": 5,
     "zain": 2,
-    "none": 1,
+    "none": 2,
+    "alef": 3,
     "noon": 2,
     "khah": 1
    }
   },
   "waw": {
-   "right": 93,
+   "right": 91,
    "count": 100,
    "confused_with": {
     "hah": 1,
     "feh": 1,
-    "reh": 1,
-    "dad": 1,
+    "geem": 1,
     "dal": 1,
-    "ain": 1,
-    "qaf": 1
+    "ain": 2,
+    "ghain": 1,
+    "qaf": 1,
+    "noon": 1
    }
   },
   "yeh": {
-   "right": 79,
+   "right": 81,
    "count": 100,
    "confused_with": {
     "lam": 2,
-    "meem": 2,
+    "sin": 2,
     "dal": 2,
-    "theh": 4,
+    "theh": 3,
+    "meem": 1,
     "alef": 1,
     "sad": 2,
-    "waw": 1,
-    "noon": 3,
-    "thal": 1,
+    "noon": 1,
+    "khah": 1,
+    "heh": 2,
     "qaf": 1,
-    "feh": 1,
-    "heh": 1
+    "feh": 1
    }
   },
   "none": {
-   "right": 82,
+   "right": 89,
    "count": 100,
    "confused_with": {
-    "reh": 2,
-    "heh": 2,
+    "heh": 1,
     "waw": 2,
     "sin": 1,
-    "ain": 2,
-    "noon": 5,
+    "noon": 2,
     "meem": 1,
+    "hah": 1,
     "kaf": 1,
     "teh": 1,
     "tah": 1
@@ -381,7 +381,7 @@
   }
  },
  "overall": {
-  "right": 2441,
+  "right": 2445,
   "count": 2800
  }
 }

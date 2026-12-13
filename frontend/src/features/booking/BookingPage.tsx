@@ -144,7 +144,6 @@ export default function BookingPage() {
           showToast(t('alreadyInQueue'));
           return true;
         }
-        if (queueError instanceof BookingRequestError && queueError.code === 'PHONE_NOT_VERIFIED') return 'verify';
         if (queueError instanceof BookingRequestError && queueError.code === 'INVALID_PHONE') {
           showToast(t('invalidSaudiPhone'), 'error');
           return false;

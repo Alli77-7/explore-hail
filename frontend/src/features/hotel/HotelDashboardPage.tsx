@@ -182,6 +182,9 @@ export function BookingRequestsPage({ kind }: { kind: RequestsKind }) {
                 </div>
                 <div className="hotel-booking-action">
                   <span className={`hotel-status ${booking.status}`}>{labels[booking.status] || booking.status}</span>
+                  {isActive(booking) && booking.phone && (
+                    <a className="btn btn-ghost btn-sm hotel-call" href={`tel:${booking.phone}`}>📞 {pick('Call the guest', 'اتصال بالزبون')}</a>
+                  )}
                   {isActive(booking) && (
                     <div className="hotel-booking-buttons">
                       {booking.status === 'pending' && (

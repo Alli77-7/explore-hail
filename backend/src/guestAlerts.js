@@ -1,13 +1,10 @@
-// Tells waiting guests their turn is near or has come, on every channel they have:
-//  - Web Push: a notification on the phone even with the page closed (no app, no SMS costs).
-//    The guest allows it on their ticket; each device's subscription is stored per booking.
-//  - SMS, when a real SMS provider is set up (SMS_PROVIDER in backend/.env).
+// Tells waiting guests their turn is near or has come with Web Push: a notification on the
+// phone even with the page closed (no app, no SMS costs). The guest allows it on their ticket;
+// each device's subscription is stored per booking.
 // PUSH_DRIVER=console prints push messages instead of sending them (used by the tests).
 const fs = require('fs');
 const path = require('path');
 const webpush = require('web-push');
-const { sendSmsInBackground, smsEnabled } = require('./services/sms');
-const { saudiMobile } = require('./phoneVerification');
 
 const PUSH_DRIVER = (process.env.PUSH_DRIVER || 'webpush').toLowerCase();
 const MAX_DEVICES_PER_BOOKING = 5;
@@ -35,8 +32,6 @@ const siteUrl = (process.env.PUBLIC_SITE_URL || '').replace(/\/$/, '');
 // Push services want a way to reach whoever runs the server: a mailto: or an https URL.
 const subject = process.env.VAPID_SUBJECT || (siteUrl.startsWith('https://') ? siteUrl : 'mailto:alerts@explorehail.sa');
 webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
-
-const PHONE_VERIFICATION = (process.env.PHONE_VERIFICATION || 'off').toLowerCase() === 'sms';
 
 function validSubscription(subscription) {
     const endpoint = subscription?.endpoint;
@@ -77,16 +72,14 @@ function createGuestAlerts(db) {
     }
 
     // booking: { id, phone }. Never throws: an alert failing must not break the queue.
-    function alertGuest(booking, { title, body, sms }) {
-        const phone = saudiMobile(booking.phone || '');
-        if (phone && sms) sendSmsInBackground(phone, sms);
+    function alertGuest(booking, { title, body }) {
         pushToBooking(booking.id, { title, body, tag: `queue-${booking.id}` }).catch(error => console.error('Push failed:', error.message));
     }
 
     function register(app, requireDatabase, guestLookupGuard, findGuestBooking, normalizePhone) {
-        // What the booking page needs to know before a guest joins.
+        // The key the booking page needs to turn on notifications.
         app.get('/api/guest-alerts/config', (req, res) => {
-            res.json({ phoneVerification: PHONE_VERIFICATION, sms: smsEnabled, pushKey: keys.publicKey });
+            res.json({ pushKey: keys.publicKey });
         });
 
         // A guest's device asks to be notified about this booking (proved with booking number + phone).
@@ -120,4 +113,4 @@ function createGuestAlerts(db) {
     return { alertGuest, register };
 }
 
-module.exports = { createGuestAlerts, PHONE_VERIFICATION };
+module.exports = { createGuestAlerts };

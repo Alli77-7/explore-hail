@@ -1,0 +1,77 @@
+# Explore Hail on one server: web (Caddy + the React app, HTTPS) -> backend (Node) -> db (MySQL), ai (Python).
+# Only web is reachable from the internet (ports 80 and 443); the rest talk on the internal network.
+# Setup and steps: DEPLOY.md. Secrets live in .env (copied from .env.production.example, never committed).
+
+services:
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - backend
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_MODE: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: explore_hail
+      DB_USER: ${MYSQL_USER:-explore_hail}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      AI_SERVICE_URL: http://ai:8000
+      # Caddy is the one proxy in front of the backend.
+      TRUST_PROXY: "1"
+      PUBLIC_SITE_URL: https://${DOMAIN}
+      CORS_ORIGINS: https://${DOMAIN},https://www.${DOMAIN}
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      ai:
+        condition: service_started
+
+  ai:
+    build: ./ai
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: explore_hail
+      MYSQL_USER: ${MYSQL_USER:-explore_hail}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - db-data:/var/lib/mysql
+      # Run only the first time, on an empty database.
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./deploy/mysql-init/02-seed.sh:/docker-entrypoint-initdb.d/02-seed.sh:ro
+      - ./database/update_seed_data.sql:/seed/update_seed_data.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:
+  caddy-config:

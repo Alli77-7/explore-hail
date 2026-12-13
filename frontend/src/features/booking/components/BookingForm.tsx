@@ -1,16 +1,13 @@
-// نموذج الحجز. للمطاعم: نموذج قصير (جوال + عدد الأشخاص + ملاحظات) يضيفك لقائمة الانتظار،
-// وأول مرة يتأكد من رقم الجوال برمز SMS. لباقي الخدمات: الاسم والجوال والتاريخ، والبريد اختياري.
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+// نموذج الحجز. للمطاعم: نموذج قصير (جوال + عدد الأشخاص + ملاحظات) يضيفك لقائمة الانتظار.
+// لباقي الخدمات: الاسم والجوال والتاريخ، والبريد اختياري (يوصله عليه تأكيد الطلب ورد المنشأة).
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import Badge from '../../../components/ui/Badge/Badge';
 import Button from '../../../components/ui/Button/Button';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { useScrollReveal } from '../../../hooks/useScrollReveal';
 import { classNames } from '../../../utils/helpers';
-import {
-  confirmVerificationCode, displayPhone, forgetPhoneToken, getPhoneToken, saudiMobile, sendVerificationCode, VerificationError,
-} from '../../../services/phoneVerification';
+import { saudiMobile } from '../../../utils/phone';
 import type { BookingRequest, Service } from '../booking.types';
-import type { TranslationKey } from '../../../utils/translations';
 import { nightsPhrase, peoplePhrase } from '../../../utils/queueText';
 import type { Language } from '../../../types';
 
@@ -54,17 +51,8 @@ function addDays(isoDate: string, days: number) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-// 'verify' means the server wants the phone confirmed (again) before joining.
-export type SubmitResult = boolean | 'verify';
-
-const verificationMessages: Partial<Record<string, TranslationKey>> = {
-  INVALID_PHONE: 'invalidSaudiPhone',
-  TOO_MANY_CODES: 'verifyTooMany',
-  CODE_EXPIRED: 'verifyExpired',
-  TOO_MANY_ATTEMPTS: 'verifyLocked',
-};
-
-const toWesternDigits = (value: string) => value.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+// true when the request went through (the form is cleared).
+export type SubmitResult = boolean;
 
 interface BookingFormProps {
   selectedService: Service | null;
@@ -79,14 +67,6 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
   const ref = useScrollReveal<HTMLFormElement>();
   const [form, setForm] = useState<FormFields>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // Phone confirmation step (restaurants only)
-  const [step, setStep] = useState<'details' | 'code'>('details');
-  const [code, setCode] = useState('');
-  const [codeError, setCodeError] = useState('');
-  const [devCode, setDevCode] = useState('');
-  const [resendAt, setResendAt] = useState(0);
-  const [now, setNow] = useState(Date.now());
-  const codeInput = useRef<HTMLInputElement>(null);
 
   const isRestaurant = selectedService?.type === 'restaurant';
   const isHotel = selectedService?.type === 'hotel';
@@ -105,87 +85,6 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
   const nights = nightsBetween(form.checkIn, form.checkOut);
   const setParty = (size: number) => setForm(current => ({ ...current, guests: String(Math.min(MAX_PARTY, Math.max(1, size))) }));
 
-  // Picking another place goes back to the details.
-  useEffect(() => { setStep('details'); setCodeError(''); }, [selectedService?.id]);
-
-  // Countdown until a new code may be sent.
-  useEffect(() => {
-    if (step !== 'code' || resendAt <= Date.now()) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [step, resendAt]);
-
-  useEffect(() => { if (step === 'code') codeInput.current?.focus(); }, [step]);
-
-  const resendSeconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
-
-  const requestCode = async () => {
-    setCodeError('');
-    setCode('');
-    try {
-      const sent = await sendVerificationCode(form.phone);
-      setDevCode(sent.devCode ?? '');
-      setResendAt(Date.now() + sent.resendIn * 1000);
-      setNow(Date.now());
-      setStep('code');
-    } catch (error) {
-      const failure = error instanceof VerificationError ? error : new VerificationError('ERROR');
-      if (failure.code === 'RESEND_TOO_SOON') {
-        // A code was sent a moment ago: it is still valid, so just ask for it.
-        setResendAt(Date.now() + (failure.detail.retryAfter ?? 60) * 1000);
-        setNow(Date.now());
-        setStep('code');
-        return;
-      }
-      onInvalid(t(verificationMessages[failure.code] ?? 'verifySendFailed'));
-    }
-  };
-
-  const joinWith = async (phoneToken: string) => {
-    if (!selectedService) return;
-    const result = await onSubmit({
-      serviceId: selectedService.id,
-      fullName: form.fullName.trim(),
-      phone: form.phone.trim(),
-      phoneToken,
-      guests: String(partySize),
-      notes: form.notes,
-      date: '',
-    });
-    if (result === 'verify') {
-      forgetPhoneToken();
-      await requestCode();
-    } else if (result) {
-      setForm(emptyForm);
-      setStep('details');
-    }
-  };
-
-  const confirmCode = async (value: string) => {
-    if (isSubmitting || value.length !== 4) return;
-    setIsSubmitting(true);
-    setCodeError('');
-    try {
-      await joinWith(await confirmVerificationCode(form.phone, value));
-    } catch (error) {
-      const failure = error instanceof VerificationError ? error : new VerificationError('ERROR');
-      setCode('');
-      setCodeError(failure.code === 'WRONG_CODE'
-        ? t('verifyWrongCode').replace('{left}', String(failure.detail.attemptsLeft ?? 0))
-        : t(verificationMessages[failure.code] ?? 'verifySendFailed'));
-      codeInput.current?.focus();
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleCodeChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const value = toWesternDigits(event.target.value).replace(/\D/g, '').slice(0, 4);
-    setCode(value);
-    setCodeError('');
-    if (value.length === 4) confirmCode(value);
-  };
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (isSubmitting) return;
@@ -198,16 +97,21 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
       return;
     }
     if (isRestaurant) {
-      if (step === 'code') return confirmCode(code);
       if (!saudiMobile(form.phone)) {
         onInvalid(t('invalidSaudiPhone'));
         return;
       }
       setIsSubmitting(true);
       try {
-        // Join straight away. Only when the site checks phones (PHONE_VERIFICATION=sms) and this
-        // device has no proof yet does the server answer 'verify', which opens the code step.
-        await joinWith(getPhoneToken(form.phone) ?? '');
+        const joined = await onSubmit({
+          serviceId: selectedService.id,
+          fullName: form.fullName.trim(),
+          phone: form.phone.trim(),
+          guests: String(partySize),
+          notes: form.notes,
+          date: '',
+        });
+        if (joined) setForm(emptyForm);
       } finally {
         setIsSubmitting(false);
       }
@@ -279,44 +183,6 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
           <div className="booking-queue-closed" role="status">
             <strong>{t('queueClosedTitle')}</strong>
             <p>{t('queueClosedText')}</p>
-          </div>
-        ) : step === 'code' ? (
-          <div className="verify-step">
-            <strong className="verify-title">{t('verifyTitle')}</strong>
-            <p className="verify-sent">
-              {t('verifySentTo').replace('{phone}', '')}
-              <bdi dir="ltr">{displayPhone(saudiMobile(form.phone) ?? '')}</bdi>
-              <button type="button" className="verify-link" onClick={() => { setStep('details'); setCodeError(''); }}>{t('verifyChangeNumber')}</button>
-            </p>
-            {devCode && (
-              <p className="verify-dev">
-                {t('verifyDevCode').replace('{code}', devCode)}
-                <button type="button" className="verify-link" onClick={() => { setCode(devCode); confirmCode(devCode); }}>{t('verifyDevFill')}</button>
-              </p>
-            )}
-            <label className="field verify-code-field">
-              <input
-                ref={codeInput}
-                className={classNames('input verify-code', codeError && 'has-error')}
-                value={code}
-                onChange={handleCodeChange}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                dir="ltr"
-                maxLength={4}
-                placeholder="• • • •"
-                aria-label={t('verifyCodeLabel')}
-                aria-invalid={Boolean(codeError)}
-                disabled={isSubmitting}
-              />
-            </label>
-            {codeError && <p className="verify-error" role="alert">{codeError}</p>}
-            <div className="verify-resend">
-              {resendSeconds > 0
-                ? <span>{t('verifyResendIn').replace('{seconds}', String(resendSeconds))}</span>
-                : <button type="button" className="verify-link" onClick={requestCode} disabled={isSubmitting}>{t('verifyResend')}</button>}
-            </div>
-            <small className="verify-why">{t('verifyWhy')}</small>
           </div>
         ) : (
           <>
@@ -417,9 +283,7 @@ export default function BookingForm({ selectedService, onSubmit, onMissingServic
       {!queueClosed && (
         <Button type="submit" fullWidth disabled={isSubmitting} aria-busy={isSubmitting}>
           {isRestaurant
-            ? (step === 'code'
-              ? (isSubmitting ? t('verifying') : t('verifyConfirm'))
-              : (isSubmitting ? t(getPhoneToken(form.phone) ? 'joiningQueue' : 'sendingCode') : t('joinQueue')))
+            ? (isSubmitting ? t('joiningQueue') : t('joinQueue'))
             : (isSubmitting ? t('sendingBooking') : t('sendBooking'))}
         </Button>
       )}

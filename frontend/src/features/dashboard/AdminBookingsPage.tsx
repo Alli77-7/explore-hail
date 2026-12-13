@@ -231,7 +231,7 @@ export default function AdminBookingsPage() {
                 <strong>{guestName(booking)}</strong>
                 <span>
                   {placeName(booking)}
-                  {booking.phone && <> · <bdi dir="ltr">{booking.phone}</bdi></>}
+                  {booking.phone && <> · <a href={`tel:${booking.phone}`} dir="ltr">{booking.phone}</a></>}
                 </span>
                 <div className="admin-badges">
                   <span className="admin-badge is-muted">{whenText(booking)}</span>

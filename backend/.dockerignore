@@ -1,0 +1,10 @@
+node_modules
+.env
+.env.*
+.vapid.json
+test
+*.log
+# Images uploaded through the dashboard are data, not part of the image
+uploads/services/provider-*
+uploads/attractions-img/attraction-*
+uploads/inscriptions/*

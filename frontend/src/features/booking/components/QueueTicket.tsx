@@ -4,7 +4,7 @@ import { useLanguage } from '../../../hooks/useLanguage';
 import type { BookingStatus } from '../../../services/bookingStatus';
 import { forgetTicket, getTicketStatus, leaveQueue, type SavedTicket } from '../../../services/queueTickets';
 import { alertTurn } from '../../../utils/turnAlert';
-import { enablePush, getAlertConfig, pushState, type PushState } from '../../../services/guestAlerts';
+import { enablePush, pushState, type PushState } from '../../../services/guestAlerts';
 import { groupsWord, peoplePhrase, waitPhrase } from '../../../utils/queueText';
 import { BrandLockup } from '../../../components/ui/BrandMark/BrandMark';
 import './queueTicket.css';
@@ -30,7 +30,6 @@ export default function QueueTicket({ ticket, onClose }: { ticket: SavedTicket; 
   const [pushBusy, setPushBusy] = useState(false);
   const [pushFailed, setPushFailed] = useState(false);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
-  const [smsOn, setSmsOn] = useState(false);
   const previousState = useRef<TicketState>('loading');
 
   const placeName = pick(ticket.name, ticket.nameAr);
@@ -50,8 +49,6 @@ export default function QueueTicket({ ticket, onClose }: { ticket: SavedTicket; 
       setFailed(true);
     }
   }, [ticket]);
-
-  useEffect(() => { getAlertConfig().then(config => setSmsOn(config.sms)); }, []);
 
   // A push arrived while the page is open: show the new place at once.
   useEffect(() => {
@@ -199,7 +196,6 @@ export default function QueueTicket({ ticket, onClose }: { ticket: SavedTicket; 
           {push === 'denied' && <p className="queue-ticket-alert-note">{t('pushDenied')}</p>}
           {push === 'unsupported' && <p className="queue-ticket-alert-note">{t('pushUnsupported')}</p>}
           {pushFailed && <p className="queue-ticket-alert-note">{t('pushFailed')}</p>}
-          {smsOn && <p className="queue-ticket-alert-note">✉ {t('ticketSmsNote')}</p>}
         </div>
       )}
       {failed && <p className="queue-ticket-error">{t('ticketUnavailable')}</p>}
