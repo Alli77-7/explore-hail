@@ -3,6 +3,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Aja } from '@aja';
 import { useLanguage } from '../../hooks/useLanguage';
+import './aja-theme.css';
 
 // لوحة الأدمن ما تحتاج مساعد سياحي
 const HIDDEN_ON = ['/dashboard'];
@@ -14,7 +15,7 @@ export default function AjaAssistant() {
 
   return (
     <Aja
-      platform={pick('Explore Hail', 'استكشف حائل')}
+      platform={pick('Explore Hail', 'منصة استكشف حائل')}
       // الطلبات تمر على السيرفر (/api/aja) وهو يمرّرها لخادم أجا، عشان تنحفظ المحادثات ويشوفها الأدمن
       agentUrl="/api/aja"
       language={lang}

@@ -133,8 +133,8 @@ function buildMessages({ interests, days, request, lang, revision }, catalog) {
         `The request wins over the form selections. If the request does not mention a duration, use the form's days. Cap the trip at ${MAX_DAYS} days.`,
         "Step 2: write insights that link exact phrases from the request to your decisions. If there is no request, quote the form selections instead.",
         "Step 3: build the plan. Days start around 09:00 and end by 22:00 with one lunch around 13:00.",
-        "Use \"local-lunch\" for lunch if the traveler does not care about restaurants, and \"free-time\" for rest blocks.",
-        "Every day must have at least one attraction, a lunch and an evening cafe. Relaxed pace (families, elderly, kids): one or two attractions a day, a cafe, and at most one free-time block. Balanced: two or three attractions. Packed: three or four.",
+        "Lunch: whenever the traveler asks for a restaurant, local food or a meal somewhere, use a restaurant from the catalog by its id. Use \"local-lunch\" only when the request says nothing about food. Use \"free-time\" for rest blocks.",
+        "Every day must have at least one attraction, a lunch and an evening cafe. The evening cafe is at 18:00 or later, so a full day never ends before 18:00. Relaxed pace (families, elderly, kids): one or two attractions a day, a cafe, and at most one free-time block. Balanced: two or three attractions. Packed: three or four.",
         "Use all the cafes and restaurants across the trip instead of always using the same one.",
         "Never mention facilities, gardens, services or details that are not written in the catalog. Use only the catalog's descriptions.",
         "Do not repeat an attraction unless the trip is longer than the number of attractions; on long trips, revisit the attractions that best fit the travelers.",
@@ -203,6 +203,25 @@ function validatePlan(raw, catalog) {
     };
 }
 
+// كلمات تدل أن المسافر يبي مطعم حقيقي للغداء، مو بلوك «غداء محلي» عام
+const FOOD_WORDS = /restaurant|local food|meal|مطعم|مطاعم|أكل|اكل|طعام|مأكولات|وجبة/i;
+
+// الموديل الصغير أحيانًا يرجّع "local-lunch" حتى لو المسافر طلب مطعم. هنا نبدله بمطاعم من الكتالوج،
+// ونوزّع المطاعم على الأيام (الأقل استخدامًا أول) عشان ما يتكرر نفس المطعم
+function swapLunchForRestaurants(days, restaurants) {
+    if (!restaurants.length) return days;
+    const timesUsed = new Map(restaurants.map(restaurant => [String(restaurant.id), 0]));
+    return days.map(day => ({
+        ...day,
+        activities: day.activities.map(activity => {
+            if (activity.placeId !== "local-lunch") return activity;
+            const [placeId] = [...timesUsed.entries()].sort((a, b) => a[1] - b[1])[0];
+            timesUsed.set(placeId, timesUsed.get(placeId) + 1);
+            return { ...activity, placeId };
+        }),
+    }));
+}
+
 // محاولة وحدة: ترجع الخطة بعد الفحص + عدد الأيام اللي كان المفروض تطلع عليه
 async function requestPlan(preferences, catalog, apiKey) {
     const model = process.env.AI_MODEL || DEFAULT_MODEL;
@@ -243,6 +262,10 @@ async function requestPlan(preferences, catalog, apiKey) {
 
     if (!plan) throw new Error("AI returned an invalid plan");
 
+    const wantsFood = [preferences.request, preferences.revision?.feedback].some(text => FOOD_WORDS.test(text || "")) ||
+        (preferences.interests || []).includes("food");
+    if (wantsFood) plan.days = swapLunchForRestaurants(plan.days, catalog.restaurants);
+
     // بدون طلب مكتوب ولا تعديل: عدد الأيام من النموذج. غير كذا: العدد اللي فهمه الموديل من الكلام
     const stated = Number(raw.understanding?.tripDays);
     const expectedDays = !preferences.request && !preferences.revision
@@ -277,4 +300,4 @@ async function generatePlan(preferences, connection) {
     throw lastError;
 }
 
-module.exports = { parsePreferences, generatePlan };
+module.exports = { parsePreferences, generatePlan, swapLunchForRestaurants };

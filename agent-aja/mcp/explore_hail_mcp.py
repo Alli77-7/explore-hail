@@ -46,6 +46,25 @@ def _matches(row: dict[str, Any], words: str, fields: tuple[str, ...]) -> bool:
     return all(word in text for word in words.lower().split())
 
 
+def _entry(price: Any) -> dict[str, str]:
+    """An entry price in words. A free place says «free» / «مجاني», never «0 SAR»."""
+    try:
+        amount = float(price)
+    except (TypeError, ValueError):
+        return {"entry": "not listed", "entry_ar": "غير محدد"}
+    if amount <= 0:
+        return {"entry": "free", "entry_ar": "مجاني"}
+    return {"entry": f"{amount:g} SAR", "entry_ar": f"{amount:g} ريال"}
+
+
+# A hotel's price on the platform is its general range. The room price at booking comes from the booking form,
+# so the model is told that here, next to the number, where it cannot miss it.
+HOTEL_PRICE_NOTE = (
+    "General price range of the hotel on the platform. The price for a booking is shown when the guest "
+    "reserves, so it can differ: say so."
+)
+
+
 def _short(text: Any, limit: int = 220) -> str:
     text = " ".join(str(text or "").split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
@@ -56,7 +75,7 @@ def _short(text: Any, limit: int = 220) -> str:
     annotations=READ,
     description=(
         "Lists tourist attractions in Hail Region from the platform: name (English and Arabic), category, "
-        "rating, entry price in SAR, short description and a map link. Use for any question about places to "
+        "rating, entry price (or free), short description and a map link. Use for any question about places to "
         "visit, what to see, historical or nature sites, or the price or rating of a place. `search` matches "
         "the name, description or category (Arabic or English); `category` is for example historical or nature."
     ),
@@ -76,7 +95,7 @@ async def list_attractions(search: str = "", category: str = "", limit: int = MA
                 "name_ar": r.get("name_ar"),
                 "category": r.get("category"),
                 "rating": r.get("rating"),
-                "price_sar": r.get("price"),
+                **_entry(r.get("price")),
                 "description": _short(r.get("description")),
                 "description_ar": _short(r.get("description_ar")),
                 "map": r.get("google_map_url"),
@@ -115,6 +134,7 @@ async def list_services(search: str = "", type: str = "", limit: int = MAX_ITEMS
                 "rating": r.get("rating"),
                 "price": r.get("price"),
                 "price_ar": r.get("priceAr"),
+                **({"price_note": HOTEL_PRICE_NOTE} if r.get("type") == "hotel" else {}),
                 "location": r.get("location"),
                 "location_ar": r.get("locationAr"),
                 "contact": r.get("contact"),
