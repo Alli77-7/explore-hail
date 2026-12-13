@@ -1,78 +1,58 @@
-# Explore Hail — منصة سياحية ذكية لمنطقة حائل
+# الواجهة (Frontend)
 
-مشروع تخرج: واجهة أمامية (Frontend) مبنية بـ **React + Vite + TypeScript**.
+موقع Explore Hail مبني بـ **React + Vite + TypeScript**. يجيب بياناته (المعالم، الخدمات، الحجوزات) من الباك اند عن طريق `/api`.
 
 ## التشغيل
 
+من مجلد المشروع الرئيسي: `npm run dev` يشغّل الواجهة والباك اند مع بعض (انظر [README](../README.md)).
+داخل هذا المجلد بس:
+
 ```bash
-npm install      # تثبيت الحزم (مرة وحدة فقط)
-npm run dev      # تشغيل الموقع على http://localhost:5173
-npm run build    # بناء نسخة النشر داخل مجلد dist
-npm run preview  # معاينة نسخة النشر
+npm run dev      # http://localhost:5173
+npm run build    # فحص TypeScript وبناء نسخة النشر في dist
 ```
 
-## هيكل المشروع
+## هيكل `src/`
 
 ```text
-src/
-├── main.tsx                 نقطة البداية
-├── app/
-│   ├── App.tsx              التصميم العام (Navbar + الصفحة + Footer)
-│   ├── router.tsx           الروابط: / , /attractions , /booking , /translation , /trip-planner
-│   └── providers.tsx        يلف التطبيق بـ اللغة + الثيم
-├── components/
-│   ├── layout/              Navbar, Footer, PageHeader, BackToTop
-│   └── ui/                  Button, Badge, Card, Rating, SectionTitle, FilterPills,
-│                            LanguageSwitcher, ThemeToggle, Modal, Toast
-├── features/                كل ميزة في مجلد مستقل
-│   ├── home/                Hero, SmartTourismFeatures, StatsSection, FeaturedDestinations
-│   ├── attractions/         البيانات + الأنواع + AttractionCard, AttractionFilters, AttractionDetails
-│   ├── booking/             البيانات + الأنواع + ServiceCard, ServiceFilters, BookingForm
-│   ├── translation/         TranslationSteps, ImageUploader, TranslationResult
-│   └── tripPlanner/         PlannerForm, TripTimeline, RecommendedPartners + منطق بناء الجدول
-├── contexts/                LanguageContext (عربي/إنجليزي), ThemeContext (ليلي/نهاري)
-├── hooks/                   useLanguage, useTheme, useScrollReveal, useToast
-├── utils/                   translations.ts (نصوص الواجهة), helpers.ts
-├── types/                   أنواع مشتركة (Language, Theme, FilterOption)
-├── assets/images/           attractions, hotels, restaurants, cafes, tours, branding, translation
-└── styles/                  variables.css, globals.css, animations.css, responsive.css
+main.tsx            نقطة البداية
+app/                App (التصميم العام)، router (الروابط)، providers (اللغة + الثيم)
+components/layout/  Navbar، Footer، PageHeader، BackToTop
+components/ui/      Button، Badge، Card، Modal، Toast، Rating، PlaceImage ...
+features/           كل صفحة في مجلد: الصفحة + components + الأنواع + css
+contexts/ hooks/    اللغة (عربي/إنجليزي) والثيم (ليلي/نهاري)
+services/           طلبات الـ API لكل ميزة
+utils/              translations.ts (نصوص الواجهة) وأدوات صغيرة
+styles/             variables.css (الألوان) و globals و animations و responsive
+assets/images/      صور ثابتة تستوردها الواجهة (الخلفية، صور القوائم، مثال النقش)
 ```
 
-**القاعدة:** كل ميزة = صفحة (Page) + مكوّنات (components) + بيانات (data) + أنواع (types) + تنسيق (css).
+| الصفحة | المسار | المجلد |
+|---|---|---|
+| الرئيسية | `/` | `features/home` |
+| المعالم | `/attractions` | `features/attractions` |
+| الخدمات والحجز | `/booking` | `features/booking` |
+| متابعة الحجز | `/booking-status` | `features/bookingStatus` |
+| قراءة النقوش | `/translation` | `features/translation` |
+| مخطط الرحلات | `/trip-planner` | `features/tripPlanner` |
+| تسجيل الدخول | `/login` | `features/auth` |
+| لوحة المشرف | `/dashboard/...` | `features/dashboard` |
+| طابور المطعم / لوحة الفندق | `/restaurant-queue`، `/hotel-dashboard` | `features/restaurant`، `features/hotel` |
+| أجا (المساعد) | في كل الصفحات | `features/aja` + `agent-aja/screen` |
 
-## أين البيانات؟
+## وين البيانات؟
 
-| البيانات | الملف |
-|---|---|
-| المعالم السياحية | `src/features/attractions/attractions.data.ts` |
-| الفنادق والمطاعم والكوفيهات والمحميات والسيارات | `src/features/booking/booking.data.ts` |
-| الجهات المقترحة في مخطط الرحلات | تُؤخذ من `booking.data.ts` (بدون تكرار) |
-| نصوص الواجهة بالعربي والإنجليزي | `src/utils/translations.ts` |
+- **المعالم والخدمات:** في قاعدة البيانات، وتتعدّل من لوحة المشرف. بيانات البداية في `backend/src/data/` وصورها في `backend/uploads/`.
+- **نصوص الواجهة بالعربي والإنجليزي:** `src/utils/translations.ts`.
+- **الشعارات والأيقونات:** `public/brand/`.
 
 ## اللغة والثيم
 
-- `LanguageContext` يحفظ اللغة في `localStorage` ويغيّر `dir` بين `rtl` و `ltr` تلقائياً.
 - داخل أي مكوّن: `const { t, pick } = useLanguage();`
-  - `t('heroTitle')` → نص من ملف الترجمات
-  - `pick(item.name, item.nameAr)` → يختار الاسم حسب اللغة
-- `ThemeContext` يحط `data-theme="dark"` على `<html>`، والألوان تتغير من `variables.css` فقط.
-
-## فيديو الواجهة (لاحقاً)
-
-حط الفيديو في `src/assets/videos/hail-drone.mp4` ثم في `HomePage.tsx`:
-
-```tsx
-import droneVideo from '../../assets/videos/hail-drone.mp4';
-<Hero videoSrc={droneVideo} />
-```
-
-## ميزات تجريبية (Prototype)
-
-- **ترجمة النقوش الثمودية:** التحليل والنتيجة محاكاة لعرض الواجهة فقط، وليست ترجمة علمية.
-- **الحجز:** الطلب ما يُرسل لسيرفر، يظهر تأكيد فقط.
-- **أرقام التواصل** في بيانات الخدمات أرقام توضيحية.
+  - `t('heroTitle')` نص من ملف الترجمات.
+  - `pick(item.name, item.nameAr)` يختار حسب اللغة.
+- الثيم يحط `data-theme="dark"` على `<html>`، والألوان كلها من `styles/variables.css`.
 
 ## الصور
 
-صور المعالم والخدمات صور حقيقية من مصادر عامة على الإنترنت (قوقل)، وحقوقها لأصحابها.
-مناسبة للعرض الأكاديمي، ولو بيُنشر الموقع رسمياً لازم أخذ إذن أصحاب الصور.
+مصادر صور المعالم وحقوقها في `backend/uploads/attractions-img/ATTRIBUTIONS.md`.

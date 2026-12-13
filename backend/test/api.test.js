@@ -727,7 +727,7 @@ describe('Admin: activity log', () => {
 });
 
 describe('Imported establishments sharing a placeholder user', () => {
-    // migrate_frontend_services.sql links all demo establishments to one user without a username.
+    // Older databases linked all demo establishments to one user without a username.
     async function importDemoPair() {
         const connection = await mysql.createConnection({ ...dbConfig(), database: TEST_DB });
         const [user] = await connection.execute("INSERT INTO users (full_name, email, password, user_type) VALUES ('Explore Hail Services', ?, 'seed-only', 'provider')", [`services${Date.now()}@explore-hail.local`]);

@@ -22,7 +22,7 @@ async function ensureSchema(pool) {
 
     if (!(await hasColumn(db, 'service_providers', 'queue_open'))) {
         await run('ALTER TABLE service_providers ADD COLUMN queue_open TINYINT(1) NOT NULL DEFAULT 0', 'added service_providers.queue_open');
-        // Same upgrade as database/allow_public_services.sql: establishments without a login.
+        // Establishments can appear in the catalog before they have a login.
         await run('ALTER TABLE service_providers MODIFY user_id INT NULL', 'service_providers.user_id is now optional');
     }
     if (!(await hasColumn(db, 'bookings', 'guest_name'))) {

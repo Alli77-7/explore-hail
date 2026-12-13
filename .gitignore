@@ -24,14 +24,12 @@ Thumbs.db
 
 # Cache
 .cache/
-__pycache__/
-*.py[cod]
-*$py.class
 .pytest_cache/
 
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
 .venv/
 
 # AI trained models
