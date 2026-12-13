@@ -4,6 +4,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar/Navbar';
 import Footer from '../components/layout/Footer/Footer';
 import BackToTop from '../components/layout/BackToTop/BackToTop';
+import AjaAssistant from '../features/aja/AjaAssistant';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -22,6 +23,7 @@ export default function App() {
       </main>
       <Footer />
       <BackToTop />
+      <AjaAssistant />
     </>
   );
 }

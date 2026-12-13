@@ -458,20 +458,32 @@
   inset: -14px;
 }
 
-.crop-size {
-  display: flex;
+/* كل أزرار الخطوة بنفس الحجم: صفّين من زرين بنفس العرض والارتفاع، عشان تنصف على خط واحد */
+.crop-size,
+.crop-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-top: 14px;
+  width: min(100%, 420px);
+  margin-top: 12px;
 }
 
 .crop-size button,
 .crop-cancel,
-.crop-again {
-  padding: 9px 16px;
+.crop-again,
+.crop-actions .upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  margin: 0;
+  padding: 0 14px;
   border: 1px solid var(--color-lavender-line);
   border-radius: var(--radius-xs);
   color: var(--color-text);
   background: var(--color-muted);
+  font-size: 15px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -487,24 +499,26 @@
   font-size: 13px;
 }
 
-.crop-size button span {
-  font-size: 13px;
-}
-
-.crop-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-}
-
+/* القراءة هي الزر الرئيسي: نفس الحجم لكن بالذهبي */
 .crop-actions .upload-btn {
   border: 0;
-  cursor: pointer;
+  color: var(--color-on-gold);
+  background: var(--gradient-gold);
+  box-shadow: var(--shadow-gold);
 }
 
+/* على الجوال الأزرار أضيق: نصغّر الخط شوي عشان النص يبقى في سطر واحد وكل الأزرار بنفس الارتفاع */
+@media (max-width: 480px) {
+  .crop-size button,
+  .crop-cancel,
+  .crop-actions .upload-btn {
+    padding: 0 8px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+}
+
+/* في صفحة النتيجة: زر «صورة ثانية» بعرض البطاقة */
 .crop-again {
   width: 100%;
   margin-top: 14px;

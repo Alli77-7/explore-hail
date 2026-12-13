@@ -1,8 +1,6 @@
 .venv
+__pycache__
+*.pyc
 dataset
 outputs
 tests
-.pytest_cache
-**/__pycache__
-models/*backup*
-models/real_*

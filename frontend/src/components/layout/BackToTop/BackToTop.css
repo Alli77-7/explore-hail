@@ -1,8 +1,10 @@
-/* Small and quiet so it never sits on top of a card's button. */
+/* Small and quiet so it never sits on top of a card's button.
+   It sits at the start of the line (right in Arabic, left in English): the opposite corner from Aja,
+   who stands at the left in Arabic and the right in English. */
 .back-to-top {
   position: fixed;
   bottom: 22px;
-  inset-inline-end: 22px;
+  inset-inline-start: 22px;
   z-index: 900;
   display: grid;
   place-items: center;
@@ -37,7 +39,7 @@
 @media (max-width: 600px) {
   .back-to-top {
     bottom: 14px;
-    inset-inline-end: 12px;
+    inset-inline-start: 12px;
     width: 38px;
     height: 38px;
     font-size: 15px;

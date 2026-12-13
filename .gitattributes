@@ -1,4 +1,2 @@
-# Files read inside Linux containers must keep LF line endings, even on a Windows checkout.
+# سكربتات الشل تُنفَّذ داخل حاويات Linux: لازم تبقى بنهايات أسطر LF حتى لو انسحبت على ويندوز
 *.sh text eol=lf
-deploy/Caddyfile text eol=lf
-**/Dockerfile text eol=lf
