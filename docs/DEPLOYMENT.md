@@ -44,6 +44,12 @@ docker compose down               # stop (data stays in the volumes)
 docker compose down -v            # stop AND delete the database and uploaded files
 ```
 
+## Running it on an always-on PC with a domain
+
+[HOME_SERVER_SETUP.md](HOME_SERVER_SETUP.md) (Arabic) is the step-by-step guide for putting the site on a
+PC that stays on and pointing a domain at it through a Cloudflare Tunnel. It uses the `cloudflared`
+service in `docker-compose.yml` (enabled with `COMPOSE_PROFILES=tunnel`) and `scripts/backup.sh`.
+
 ## Environment variables
 
 Everything is set in `.env` (see `.env.example`); `docker-compose.yml` passes each value to the

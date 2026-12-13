@@ -6,11 +6,17 @@
 #   TRUSTED_PROXIES   العناوين اللي نصدق X-Forwarded-For منها. لو فيه وسيط قدام Caddy (مثل Railway)
 #                     نحطها هنا، وإلا يشوف الباك اند عنوان الوسيط بدل عنوان الزائر
 #                     ويشترك كل الزوار في حد واحد لعدد المحاولات.
-
+#
+# عنوان الزائر: لما يكون النفق (Cloudflare Tunnel) قدام Caddy، يوصل الطلب من حاوية cloudflared
+# ومعه الترويسة CF-Connecting-IP وفيها عنوان الزائر الحقيقي (كلود فلير يكتبها هو ويتجاهل أي قيمة
+# يرسلها الزائر). نقرأها أول شي، وإن ما وُجدت نرجع لـ X-Forwarded-For. ونمرر العنوان للباك اند
+# في X-Forwarded-For وحده، فيشوفه الباك اند بدل عنوان الحاوية.
+# هذا آمن فقط لأن Caddy ما ينفتح للشبكة مباشرة (انظر WEB_BIND في docker-compose.yml).
 {
 	admin off
 	servers {
 		trusted_proxies static {$TRUSTED_PROXIES:private_ranges}
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
 	}
 }
 
@@ -30,7 +36,9 @@
 	# والباك اند يقارنه بـOrigin المتصفح في فحص الطلبات من مواقع ثانية
 	@backend path /api/* /uploads/*
 	handle @backend {
-		reverse_proxy {$BACKEND_URL:http://backend:3000}
+		reverse_proxy {$BACKEND_URL:http://backend:3000} {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	# باقي المسارات: ملفات الموقع. أي مسار مو ملف (صفحات React Router) يرجع index.html
