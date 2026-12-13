@@ -100,7 +100,7 @@ docker compose run --rm backend npm run seed
 الأسماء في لوحة كلود فلير تتغير أحيانًا. لو اختلف شي، المعنى نفسه ([شرح كلود فلير الرسمي](https://developers.cloudflare.com/tunnel/setup/)).
 
 1. ادخل https://dash.cloudflare.com ثم **Zero Trust** (أول مرة يطلب اسم لفريقك وخطة، اختر **Free**).
-2. **Networks ثم Tunnels ثم Create a tunnel ثم Cloudflared**. سمّه `explore-hail`.
+2. **Networks ثم Connectors ثم Cloudflare Tunnels ثم Create a tunnel ثم Cloudflared** (في نسخ أقدم من اللوحة يكون المسار Networks ثم Tunnels). سمّه `explore-hail`.
 3. في صفحة التثبيت انسخ **الرمز (token)**: النص الطويل بعد `--token` في الأمر اللي يعرضه. **لا تشغّل الأمر ولا تثبّت شي**، يكفي الرمز.
 4. اضغط Next وأضف **Public hostname**:
    - Domain: `explorehail.com` (والـSubdomain فاضي)
