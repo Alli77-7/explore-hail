@@ -5,7 +5,8 @@
 #   3) (مرة وحدة) docker compose run --rm backend npm run seed     <- المعالم والخدمات وحسابات الدخول
 #   4) افتح http://localhost:8080
 #
-# المنفذ الوحيد المفتوح للخارج هو منفذ الموقع (web). الباقي على شبكة داخلية.
+# المنفذ الوحيد المفتوح هو منفذ الموقع (web)، وعلى هذا الجهاز فقط. الباقي على شبكة داخلية.
+# للنشر على دومين من جهاز بيتك: docs/HOME_SERVER_SETUP.md
 name: explore-hail
 
 services:
@@ -117,7 +118,22 @@ services:
     environment:
       BACKEND_URL: http://backend:3000
     ports:
-      - "${WEB_PORT:-8080}:8080"
+      # افتراضيًا يفتح على هذا الجهاز فقط (127.0.0.1). الزوار يدخلون عن طريق النفق (cloudflared) لا عن طريق هذا المنفذ.
+      # مهم: لو فتحته للشبكة (WEB_BIND=0.0.0.0) يقدر أي أحد يرسل ترويسة CF-Connecting-IP مزوّرة ويتخطى حدود المحاولات
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+
+  # النفق: يوصّل الدومين (مثل explorehail.com) بالموقع بدون فتح أي منفذ في الراوتر.
+  # ما يشتغل إلا لو COMPOSE_PROFILES=tunnel في .env، فالتجربة المحلية ما تتأثر.
+  # الرمز TUNNEL_TOKEN تنشئه من لوحة كلود فلير (انظر docs/HOME_SERVER_SETUP.md)، وهو سرّ: لا ترفعه على GitHub
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - web
 
 volumes:
   db-data:

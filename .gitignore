@@ -58,3 +58,6 @@ backend/uploads/attractions-img/attraction-*
 ai/dataset/real/
 ai/models/real_report.json
 ai/models/real_cv.json
+
+# Backups made by scripts/backup.sh (contain the whole database: keep them off GitHub)
+backups/
