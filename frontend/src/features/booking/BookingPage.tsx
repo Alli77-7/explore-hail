@@ -11,6 +11,7 @@ import { addHotelBooking } from '../../services/hotelBookings';
 import { addRestaurantBooking, BookingRequestError } from '../../services/restaurantQueue';
 import { getSavedTickets, saveTicket, type SavedTicket } from '../../services/queueTickets';
 import { saveBooking } from '../../services/savedBookings';
+import { logVisit } from '../../services/visitorLog';
 import { enablePushIfAllowed, keepTicketInAddress, restoreTicketFromAddress } from '../../services/guestAlerts';
 import QueueTicket from './components/QueueTicket';
 import type { BookingRequest, Service } from './booking.types';
@@ -41,6 +42,9 @@ export default function BookingPage() {
 
   // Opened from the iPhone Home Screen: bring the ticket over from the address.
   useEffect(() => { restoreTicketFromAddress(); }, []);
+
+  // Visitor log: a place whose booking form the visitor opened.
+  useEffect(() => { if (selectedService) logVisit('place', `service:${selectedService.id}`); }, [selectedService]);
 
   useEffect(() => { keepTicketInAddress(tickets[0] ?? null); }, [tickets]);
 

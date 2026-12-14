@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/layout/PageHeader/PageHeader';
 import { useLanguage } from '../../hooks/useLanguage';
 import { getAttractions } from '../../services/attractions';
+import { logVisit } from '../../services/visitorLog';
 
 import type { Attraction } from './attractions.types';
 
@@ -48,6 +49,11 @@ export default function AttractionsPage() {
 
   const [selected, setSelected] =
     useState<Attraction | null>(null);
+
+  // سجل الزوار: فتح تفاصيل معلم
+  useEffect(() => {
+    if (selected) logVisit('place', `attraction:${selected.id}`);
+  }, [selected]);
 
   useEffect(() => {
     async function loadAttractions() {

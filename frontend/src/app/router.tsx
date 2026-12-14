@@ -16,6 +16,7 @@ import AdminAttractionsPage from '../features/dashboard/AdminAttractionsPage';
 import AdminBookingsPage from '../features/dashboard/AdminBookingsPage';
 import AdminLogPage from '../features/dashboard/AdminLogPage';
 import AdminAiPage from '../features/dashboard/AdminAiPage';
+import AdminVisitorsPage from '../features/dashboard/AdminVisitorsPage';
 import RestaurantQueuePage from '../features/restaurant/RestaurantQueuePage';
 import HotelDashboardPage, { BookingRequestsPage } from '../features/hotel/HotelDashboardPage';
 
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
               { path: 'attractions', element: <AdminAttractionsPage /> },
               { path: 'bookings', element: <AdminBookingsPage /> },
               { path: 'ai', element: <AdminAiPage /> },
+              { path: 'visitors', element: <AdminVisitorsPage /> },
               { path: 'log', element: <AdminLogPage /> },
               { path: 'admins', element: <AdminAccountsPage /> },
             ],

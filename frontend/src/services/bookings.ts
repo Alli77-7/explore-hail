@@ -1,9 +1,10 @@
 import type { BookingRequest } from '../features/booking/booking.types';
+import { visitorHeaders } from './visitorLog';
 
 export async function createBooking(request: BookingRequest): Promise<{ bookingId: number }> {
   const response = await fetch('/api/booking', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...visitorHeaders() },
     body: JSON.stringify(request),
   });
 

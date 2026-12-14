@@ -110,7 +110,7 @@ async def list_attractions(search: str = "", category: str = "", limit: int = MA
     annotations=READ,
     description=(
         "Lists services in Hail Region from the platform: hotels, restaurants and similar providers, with name "
-        "(English and Arabic), type, rating, price, location and contact. Use for questions about where to "
+        "(English and Arabic), type, rating, price, short description, location and contact. Use for questions about where to "
         "stay or eat, prices, or how to contact a provider. `type` is for example hotel or restaurant; "
         "`search` matches the name, location or description."
     ),
@@ -135,6 +135,7 @@ async def list_services(search: str = "", type: str = "", limit: int = MAX_ITEMS
                 "price": r.get("price"),
                 "price_ar": r.get("priceAr"),
                 **({"price_note": HOTEL_PRICE_NOTE} if r.get("type") == "hotel" else {}),
+                "description": _short(r.get("description")),
                 "location": r.get("location"),
                 "location_ar": r.get("locationAr"),
                 "contact": r.get("contact"),

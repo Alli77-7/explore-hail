@@ -5,6 +5,7 @@ import Navbar from '../components/layout/Navbar/Navbar';
 import Footer from '../components/layout/Footer/Footer';
 import BackToTop from '../components/layout/BackToTop/BackToTop';
 import AjaAssistant from '../features/aja/AjaAssistant';
+import { logVisit } from '../services/visitorLog';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -12,6 +13,11 @@ export default function App() {
   // عند الانتقال لصفحة جديدة نرجع لأعلى الصفحة
   useEffect(() => {
     window.scrollTo({ top: 0 });
+  }, [pathname]);
+
+  // سجل الزوار: كل صفحة يفتحها الزائر (السيرفر يتجاهل صفحات الإدارة)
+  useEffect(() => {
+    logVisit('page', pathname);
   }, [pathname]);
 
   return (
