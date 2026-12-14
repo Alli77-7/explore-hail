@@ -335,7 +335,6 @@ async function queueAhead(connection, providerId, queuePosition) {
 }
 
 const placeName = (provider) => provider.name_ar || provider.business_name;
-const SITE_URL = (process.env.PUBLIC_SITE_URL || '').replace(/\/$/, '');
 
 // Tell the parties at the front of a restaurant queue that their turn is close, once each.
 // Runs after the queue moves (a guest served, called, removed or sent back).

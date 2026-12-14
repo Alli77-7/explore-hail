@@ -59,18 +59,6 @@ async function ensureSchema(pool) {
     }
 }
 
-// Devices that asked for a notification when a waiting guest's turn comes (Web Push).
-const PUSH_SUBSCRIPTIONS_TABLE = `CREATE TABLE IF NOT EXISTS push_subscriptions (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    booking_id INT NOT NULL,
-    endpoint VARCHAR(500) NOT NULL,
-    p256dh VARCHAR(200) NOT NULL,
-    auth VARCHAR(100) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_push_subscriptions_booking (booking_id),
-    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
-)`;
-
 // Platform activity log: who did what and when (written by activityLog.js).
 const ACTIVITY_LOG_TABLE = `CREATE TABLE IF NOT EXISTS activity_log (
     id INT AUTO_INCREMENT PRIMARY KEY,
