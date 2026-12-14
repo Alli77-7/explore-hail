@@ -10,6 +10,7 @@ const tabs: { path: string; en: string; ar: string }[] = [
   { path: '/dashboard/attractions', en: 'Attractions', ar: 'المعالم' },
   { path: '/dashboard/bookings', en: 'Bookings', ar: 'الحجوزات' },
   { path: '/dashboard/ai', en: 'AI', ar: 'الذكاء الاصطناعي' },
+  { path: '/dashboard/visitors', en: 'Visitors', ar: 'الزوار' },
   { path: '/dashboard/log', en: 'Activity log', ar: 'سجل المنصة' },
   { path: '/dashboard/admins', en: 'Admin accounts', ar: 'حسابات الإدارة' },
 ];

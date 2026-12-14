@@ -1,5 +1,6 @@
 // صور قارئ الحروف: كل صورة قرأها المودل تنحفظ في قاعدة البيانات عشان الأدمن يشوفها
-// ويعرف متى غلط المودل. كل المنطق في هذا الملف:
+// ويعرف متى غلط المودل. القراءات اللي فشلت (ما لها صورة محفوظة) تنرجع معها من ai_usage عشان تظهر
+// في نفس القائمة. كل المنطق في هذا الملف:
 //   savePhoto              يحفظ الصورة مع جواب المودل (يستدعيها inscriptions.js بعد كل قراءة ناجحة)
 //   registerReaderPhotoRoutes  مسارات الأدمن: عرض، تعليم «خطأ»، حذف، ومدة الاحتفاظ
 //   startPhotoCleanup      كل ساعة يحذف الصور الأقدم من مدة الاحتفاظ
@@ -59,6 +60,7 @@ const toEntry = (row) => ({
     id: row.id,
     usageId: row.usage_id,
     time: Number(row.time), // بالثواني
+    durationMs: row.duration_ms == null ? null : Number(row.duration_ms), // مدة القراءة
     prediction: JSON.parse(row.prediction),
     wrong: Boolean(row.wrong),
     correctLetter: row.correct_letter,
@@ -75,11 +77,19 @@ function registerReaderPhotoRoutes(app, { db, requireDatabase }) {
     app.get('/api/admin/ai/reader/photos', ...admin, async (req, res) => {
         try {
             const [rows] = await query(
-                `SELECT id, usage_id, prediction, wrong, correct_letter, UNIX_TIMESTAMP(created_at) AS time
-                 FROM reader_photos ORDER BY id DESC LIMIT ${LATEST}`,
+                `SELECT p.id, p.usage_id, p.prediction, p.wrong, p.correct_letter, UNIX_TIMESTAMP(p.created_at) AS time, u.duration_ms
+                 FROM reader_photos p LEFT JOIN ai_usage u ON u.id = p.usage_id ORDER BY p.id DESC LIMIT ${LATEST}`,
             );
             const [[count]] = await query('SELECT COUNT(*) AS total FROM reader_photos');
-            res.json({ keepDays: await getKeepDays(db, SETTING_KEEP_DAYS), total: Number(count.total), photos: rows.map(toEntry) });
+            // قراءات فشلت (الصورة ما انقرأت أو الخدمة كانت واقفة): ما لها صورة، فتظهر مع الباقي بسببها
+            const [failures] = await query(
+                `SELECT id, reason, duration_ms AS durationMs, UNIX_TIMESTAMP(created_at) AS time
+                 FROM ai_usage WHERE service = 'reader' AND ok = 0 ORDER BY id DESC LIMIT ${LATEST}`,
+            );
+            res.json({
+                keepDays: await getKeepDays(db, SETTING_KEEP_DAYS), total: Number(count.total), photos: rows.map(toEntry),
+                failures: failures.map((row) => ({ id: row.id, reason: row.reason || 'other', durationMs: Number(row.durationMs), time: Number(row.time) })),
+            });
         } catch (error) {
             fail(res, 'Failed to load the photos')(error);
         }

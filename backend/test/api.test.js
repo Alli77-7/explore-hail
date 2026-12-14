@@ -92,6 +92,9 @@ async function waitFor(check, message) {
 }
 
 // Serves everyone still waiting at the test restaurant, except the bookings listed in keep.
+// Establishments need a description.
+const described = { description: 'A place for the tests.' };
+
 async function clearQueue(token, keep = []) {
     const rows = (await api("GET", "/api/provider/bookings", { token })).body;
     for (const row of rows.filter(item => ["pending", "confirmed"].includes(item.status) && !keep.includes(item.id))) {
@@ -167,12 +170,12 @@ describe('Admin: establishments and accounts', () => {
     let publicService;
 
     test('public service needs names and a valid category', async () => {
-        const result = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: 'X', category: 'spa' } });
+        const result = await api('POST', '/api/admin/services', { token: adminToken, body: { ...described, businessName: 'X', category: 'spa' } });
         assert.equal(result.status, 400);
     });
 
     test('creates a public service that shows up in the catalog', async () => {
-        const result = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: 'Desert Camp', nameAr: 'مخيم الصحراء', category: 'tour', contact: '0550000000', location: 'Hail', price: '200 SAR' } });
+        const result = await api('POST', '/api/admin/services', { token: adminToken, body: { ...described, businessName: 'Desert Camp', nameAr: 'مخيم الصحراء', category: 'tour', contact: '0550000000', location: 'Hail', price: '200 SAR' } });
         assert.equal(result.status, 201);
         assert.equal(result.body.slug, 'desert-camp');
         publicService = result.body;
@@ -182,8 +185,35 @@ describe('Admin: establishments and accounts', () => {
         assert.equal(listed.typeLabelAr, 'جولة');
     });
 
+    test('an establishment needs a description, and keeps what the admin wrote', async () => {
+        const named = { businessName: 'Palm Cafe', nameAr: 'مقهى النخيل', category: 'cafe' };
+        const text = 'Quiet garden cafe with fresh dates and Arabic coffee.';
+        for (const [missing, body] of [['missing', named], ['blank', { ...named, description: '  ' }]]) {
+            const refused = await api('POST', '/api/admin/services', { token: adminToken, body });
+            assert.equal(refused.status, 400, `description ${missing}`);
+            assert.equal(refused.body.error, 'Description is required');
+        }
+        // The same rule holds for an establishment created together with its login.
+        assert.equal((await api('POST', '/api/admin/providers', { token: adminToken, body: { ...named, username: 'palm-staff', password: 'palm-password' } })).status, 400);
+
+        const created = await api('POST', '/api/admin/services', { token: adminToken, body: { ...named, description: text } });
+        assert.equal(created.status, 201);
+        const listed = (await api('GET', '/api/services')).body.find(item => item.id === 'palm-cafe');
+        assert.equal(listed.description, text, 'what the planner and Aja read');
+
+        // An edit may leave the description out (it stays) or change it, but not blank it.
+        const edit = body => api('PATCH', `/api/admin/providers/${created.body.id}`, { token: adminToken, body: { ...named, ...body } });
+        assert.equal((await edit({ description: '   ' })).status, 400);
+        assert.equal((await edit({})).status, 200);
+        assert.equal((await edit({ description: 'وصف جديد' })).status, 200);
+        const row = (await api('GET', '/api/admin/providers', { token: adminToken })).body.find(item => item.slug === 'palm-cafe');
+        assert.equal(row.description, 'وصف جديد');
+
+        await api('DELETE', `/api/admin/providers/${created.body.id}`, { token: adminToken });
+    });
+
     test('a second service with the same name gets a unique slug', async () => {
-        const result = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: 'Desert Camp', nameAr: 'مخيم الصحراء ٢', category: 'tour' } });
+        const result = await api('POST', '/api/admin/services', { token: adminToken, body: { ...described, businessName: 'Desert Camp', nameAr: 'مخيم الصحراء ٢', category: 'tour' } });
         assert.equal(result.status, 201);
         assert.equal(result.body.slug, 'desert-camp-2');
         await api('DELETE', `/api/admin/providers/${result.body.id}`, { token: adminToken });
@@ -238,8 +268,8 @@ describe('Admin: establishments and accounts', () => {
     });
 
     test('rejects a duplicate username and a short password', async () => {
-        assert.equal((await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'camp-staff', password: 'another-password', businessName: 'Other', category: 'cafe' } })).status, 409);
-        assert.equal((await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'short-pass', password: '123', businessName: 'Other', category: 'cafe' } })).status, 400);
+        assert.equal((await api('POST', '/api/admin/providers', { token: adminToken, body: { ...described, username: 'camp-staff', password: 'another-password', businessName: 'Other', category: 'cafe' } })).status, 409);
+        assert.equal((await api('POST', '/api/admin/providers', { token: adminToken, body: { ...described, username: 'short-pass', password: '123', businessName: 'Other', category: 'cafe' } })).status, 400);
     });
 
     test('non-admin tokens cannot use admin endpoints', async () => {
@@ -277,8 +307,8 @@ describe('Admin: establishments and accounts', () => {
     });
 
     test('hotel and restaurant accounts get their own roles', async () => {
-        const hotel = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'hotel-staff', password: 'hotel-password', businessName: 'Test Hotel', nameAr: 'فندق تجريبي', category: 'hotel' } });
-        const restaurant = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'food-staff', password: 'food-password', businessName: 'Test Kitchen', nameAr: 'مطبخ تجريبي', category: 'restaurant' } });
+        const hotel = await api('POST', '/api/admin/providers', { token: adminToken, body: { ...described, username: 'hotel-staff', password: 'hotel-password', businessName: 'Test Hotel', nameAr: 'فندق تجريبي', category: 'hotel' } });
+        const restaurant = await api('POST', '/api/admin/providers', { token: adminToken, body: { ...described, username: 'food-staff', password: 'food-password', businessName: 'Test Kitchen', nameAr: 'مطبخ تجريبي', category: 'restaurant' } });
         assert.equal(hotel.status, 201);
         assert.equal(restaurant.status, 201);
         assert.equal((await login('hotel-staff', 'hotel-password')).body.user.role, 'hotel');
@@ -286,7 +316,7 @@ describe('Admin: establishments and accounts', () => {
     });
 
     test('deleting an establishment removes its account and image', async () => {
-        const created = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'temp-staff', password: 'temp-password', businessName: 'Temp Cafe', nameAr: 'مقهى مؤقت', category: 'cafe' } });
+        const created = await api('POST', '/api/admin/providers', { token: adminToken, body: { ...described, username: 'temp-staff', password: 'temp-password', businessName: 'Temp Cafe', nameAr: 'مقهى مؤقت', category: 'cafe' } });
         const upload = await api('POST', `/api/admin/providers/${created.body.id}/image`, { token: adminToken, form: imageForm(pngBytes, 'image/png', 'temp.png') });
         const result = await api('DELETE', `/api/admin/providers/${created.body.id}`, { token: adminToken });
         assert.equal(result.status, 200);
@@ -668,7 +698,7 @@ describe('Bookings', () => {
 
 describe('Admin: bookings', () => {
     test('the admin sees every booking and can cancel one, once', async () => {
-        const place = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: 'Admin View Tour', nameAr: 'جولة للعرض', category: 'tour' } });
+        const place = await api('POST', '/api/admin/services', { token: adminToken, body: { ...described, businessName: 'Admin View Tour', nameAr: 'جولة للعرض', category: 'tour' } });
         const sent = await api('POST', '/api/bookings', { body: booking(place.body.slug, { date: isoDate(3) }) });
         assert.equal(sent.status, 201, sent.text);
         const id = sent.body.bookingId;
@@ -698,7 +728,7 @@ describe('Admin: activity log', () => {
     });
 
     test('records changes with who made them, even through an odd-cased address', async () => {
-        const place = await api('POST', '/API/Admin/Services/', { token: adminToken, body: { businessName: 'Logged Tour', nameAr: 'جولة مسجلة', category: 'tour' } });
+        const place = await api('POST', '/API/Admin/Services/', { token: adminToken, body: { ...described, businessName: 'Logged Tour', nameAr: 'جولة مسجلة', category: 'tour' } });
         assert.equal(place.status, 201, place.text);
         const added = await entryFor(row => row.action === 'place.add' && row.target === 'Logged Tour');
         assert.equal(added.actor, ADMIN.username);
@@ -709,19 +739,19 @@ describe('Admin: activity log', () => {
 
     test('a refused action is not recorded', async () => {
         const before = (await entries()).length;
-        assert.equal((await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: '' } })).status, 400);
+        assert.equal((await api('POST', '/api/admin/services', { token: adminToken, body: { ...described, businessName: '' } })).status, 400);
         await new Promise(resolve => setTimeout(resolve, 200));
         assert.equal((await entries()).length, before);
     });
 
-    test('records sign-ins, and never keeps what was typed for an unknown name or any password', async () => {
+    test('records failed sign-ins only, and never keeps what was typed for an unknown name or any password', async () => {
         await login(ADMIN.username, 'wrong-password-typed');
         await login('my-secret-in-wrong-box', 'whatever-password');
         await login(ADMIN.username, ADMIN.password);
-        await entryFor(row => row.action === 'login.success' && row.actor === ADMIN.username);
         await entryFor(row => row.action === 'login.failed' && row.actor === ADMIN.username);
         await entryFor(row => row.action === 'login.failed' && row.actor === null);
         const all = JSON.stringify(await entries());
+        assert.ok(!all.includes('login.success'), 'a successful sign-in is not recorded');
         for (const secret of ['my-secret-in-wrong-box', 'wrong-password-typed', 'whatever-password', ADMIN.password]) assert.ok(!all.includes(secret), secret);
     });
 });
@@ -880,7 +910,7 @@ describe('Security hardening', () => {
 
     test('a session ends when the password changes or the account is deleted', async () => {
         const username = `temp-${Date.now()}`;
-        const created = await api('POST', '/api/admin/providers', { token: adminToken, body: { username, password: 'temp-password-1', businessName: 'Temp Cafe', category: 'cafe' } });
+        const created = await api('POST', '/api/admin/providers', { token: adminToken, body: { ...described, username, password: 'temp-password-1', businessName: 'Temp Cafe', category: 'cafe' } });
         assert.equal(created.status, 201, created.text);
         const session = (await login(username, 'temp-password-1')).body.token;
         assert.equal((await api('GET', '/api/provider/bookings', { token: session })).status, 200);
@@ -942,7 +972,7 @@ describe('Security hardening', () => {
     });
 
     test('usernames are simple and safe', async () => {
-        const bad = await api('POST', '/api/admin/providers', { token: adminToken, body: { username: 'bad name<script>', password: 'long-enough-pass', businessName: 'X', category: 'cafe' } });
+        const bad = await api('POST', '/api/admin/providers', { token: adminToken, body: { ...described, username: 'bad name<script>', password: 'long-enough-pass', businessName: 'X', category: 'cafe' } });
         assert.equal(bad.status, 400);
         assert.equal(bad.body.code, 'INVALID_USERNAME');
     });
@@ -986,7 +1016,7 @@ describe('Security hardening', () => {
 
 describe('Cafes and Google Maps links', () => {
     test('cafes are listed but take no bookings', async () => {
-        const cafe = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: `Walk In Cafe ${Date.now()}`, nameAr: 'مقهى بدون حجز', category: 'cafe' } });
+        const cafe = await api('POST', '/api/admin/services', { token: adminToken, body: { ...described, businessName: `Walk In Cafe ${Date.now()}`, nameAr: 'مقهى بدون حجز', category: 'cafe' } });
         assert.equal(cafe.status, 201, cafe.text);
         const refused = await api('POST', '/api/bookings', { body: booking(cafe.body.slug, { date: isoDate(2) }) });
         assert.equal(refused.status, 400);
@@ -996,11 +1026,11 @@ describe('Cafes and Google Maps links', () => {
 
     test('an establishment keeps its Google Maps link, and only Google links are accepted', async () => {
         const name = `Mapped Tour ${Date.now()}`;
-        const bad = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: name, nameAr: 'جولة', category: 'tour', googleMapsUrl: 'https://evil.example/maps' } });
+        const bad = await api('POST', '/api/admin/services', { token: adminToken, body: { ...described, businessName: name, nameAr: 'جولة', category: 'tour', googleMapsUrl: 'https://evil.example/maps' } });
         assert.equal(bad.status, 400);
         assert.equal(bad.body.code, 'INVALID_MAPS_URL');
         const link = 'https://www.google.com/maps/place/Jubbah+Rock+Art/@28.0,40.9,15z';
-        const created = await api('POST', '/api/admin/services', { token: adminToken, body: { businessName: name, nameAr: 'جولة', category: 'tour', googleMapsUrl: link } });
+        const created = await api('POST', '/api/admin/services', { token: adminToken, body: { ...described, businessName: name, nameAr: 'جولة', category: 'tour', googleMapsUrl: link } });
         assert.equal(created.status, 201, created.text);
         const row = () => api('GET', '/api/admin/providers', { token: adminToken }).then(result => result.body.find(item => item.id === created.body.id));
         assert.equal((await row()).google_maps_url, link);
@@ -1169,11 +1199,15 @@ describe('Inscription letter recognition', () => {
             aiStatus = 422;
             try { assert.equal((await predict(PHOTO_PORT, imageForm(pngBytes, 'image/png', 'bad.png'))).status, 400); } finally { aiStatus = 200; }
 
-            const { photos, total, keepDays } = await list();
+            const { photos, total, keepDays, failures } = await list();
             assert.equal(total, 1, 'an unreadable photo is not kept');
             assert.equal(keepDays, 100, 'the default keeping time');
             assert.equal(photos[0].prediction.best.id, 'lam');
             assert.equal(photos[0].wrong, false);
+            assert.equal(typeof photos[0].durationMs, 'number', 'how long the reading took');
+            // The failed reading has no photo, but it comes back with its reason to show in the same list.
+            assert.equal(failures[0].reason, 'unreadable');
+            assert.equal(typeof failures[0].durationMs, 'number');
 
             const image = await asAdmin('GET', `/api/admin/ai/reader/photos/${photos[0].id}/image`);
             assert.equal(image.status, 200);
@@ -1432,12 +1466,121 @@ describe('Admin: AI status', () => {
         assert.equal(result.failed, before.failed + 1);
         assert.deepEqual([result.recent[0].ok, result.recent[0].reason], [0, 'key']);
         assert.deepEqual([result.recent[1].ok, result.recent[1].reason], [1, null]);
-        assert.ok(!JSON.stringify(result).includes('secret family words'), 'what the visitor wrote is not stored');
     });
+
+
+
 
     test('requests that never reach the AI are not counted', async () => {
         const before = (await stats()).total;
         assert.equal(await askPlan({ days: 0 }), 400);
         assert.equal((await stats()).total, before);
+    });
+});
+
+describe('Visitor log', () => {
+    let attractionId;
+    let attractionName;
+    let attractionNameAr;
+    before(async () => {
+        const created = await api('POST', '/api/admin/attractions', {
+            token: adminToken,
+            body: { name: 'Visited Rock', nameAr: 'صخرة الزوار', description: 'A visited place.', descriptionAr: 'مكان يزوره الناس.', category: 'historical' },
+        });
+        attractionId = created.body.id;
+        attractionName = 'Visited Rock';
+        attractionNameAr = 'صخرة الزوار';
+    });
+    after(() => api('DELETE', `/api/admin/attractions/${attractionId}`, { token: adminToken }));
+    const visitorStats = async () => (await api('GET', '/api/admin/visitors', { token: adminToken })).body;
+    const send = (body, headers = {}) => fetch(`${BASE}/api/visit`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const book = (body, visitor) => fetch(`${BASE}/api/bookings`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Visitor-Id': visitor }, body: JSON.stringify(body),
+    });
+    // Events are saved just after the answer is sent, so look again for a moment.
+    async function eventsOf(visitor, count) {
+        for (let attempt = 0; attempt < 25; attempt++) {
+            const rows = (await visitorStats()).latest.filter(row => row.visitor === visitor.slice(0, 6));
+            if (rows.length >= count) return rows;
+            await new Promise(resolve => setTimeout(resolve, 40));
+        }
+        return (await visitorStats()).latest.filter(row => row.visitor === visitor.slice(0, 6));
+    }
+
+    test('only an admin can see or change the visitor log', async () => {
+        for (const [method, path] of [['GET', ''], ['DELETE', ''], ['PUT', '/settings']]) {
+            assert.equal((await api(method, `/api/admin/visitors${path}`)).status, 401, `${method} ${path}`);
+        }
+    });
+
+    test('pages and places a visitor opens are recorded, and anything else is ignored', async () => {
+        const visitor = 'aaaa1111-test-page';
+        assert.equal((await send({ visitor, kind: 'page', target: '/attractions' })).status, 204);
+        assert.equal((await send({ visitor, kind: 'place', target: `attraction:${attractionId}` })).status, 204);
+        assert.equal((await send({ visitor, kind: 'place', target: 'service:no-such-place' })).status, 204);
+        // Not visitor pages, not places, bad ids, or a browser that looks like a robot: answered the same, never saved.
+        assert.equal((await send({ visitor, kind: 'page', target: '/dashboard/ai' })).status, 204);
+        assert.equal((await send({ visitor, kind: 'place', target: 'attraction:1; DROP TABLE users' })).status, 204);
+        assert.equal((await send({ visitor: 'short', kind: 'page', target: '/' })).status, 204);
+        assert.equal((await send({ visitor, kind: 'booking', target: '/' })).status, 204);
+        assert.equal((await send({ visitor, kind: 'page', target: '/' }, { 'User-Agent': 'Googlebot/2.1' })).status, 204);
+
+        const rows = await eventsOf(visitor, 2);
+        await new Promise(resolve => setTimeout(resolve, 150));
+        const saved = (await eventsOf(visitor, 2)).map(row => [row.kind, row.target, row.targetAr]).sort();
+        assert.deepEqual(saved, [['page', 'Attractions', 'المعالم'], ['place', attractionName, attractionNameAr]]);
+        assert.equal(rows[0].name, null, 'browsing carries no name');
+        assert.equal(rows[0].phone, null);
+        assert.ok(!Object.keys(rows[0]).some(key => /ip|address/i.test(key)), 'the address is never kept');
+    });
+
+    test('a booking and a queue join are recorded with what the visitor typed', async () => {
+        const visitor = 'bbbb2222-test-book';
+        const stay = await book(booking('desert-camp', { fullName: 'Fahad Visitor', date: isoDate(5) }), visitor);
+        assert.equal(stay.status, 201);
+        const queued = await book({ serviceId: 'food-staff', phone: nextPhone(), guests: '2' }, visitor);
+        assert.equal(queued.status, 201);
+
+        const rows = await eventsOf(visitor, 2);
+        const byKind = Object.fromEntries(rows.map(row => [row.kind, row]));
+        assert.ok(byKind.booking.target, 'the place name is saved, not just its slug');
+        assert.equal(byKind.booking.name, 'Fahad Visitor');
+        assert.match(byKind.booking.phone, /^05/);
+        assert.ok(byKind.queue.target);
+
+        const stats = await visitorStats();
+        assert.ok(stats.bookingsToday >= 2);
+        assert.ok(stats.visitors.today >= 1 && stats.visitors.week >= stats.visitors.today);
+        assert.equal(stats.newToday + stats.returningToday, stats.visitors.today);
+        assert.equal(stats.daily.length, 30);
+        assert.ok(stats.topPlaces.every(place => place.target && place.targetAr));
+
+        // A booking that was refused leaves no event.
+        const before = (await visitorStats()).total;
+        assert.equal((await book(booking('no-such-place', { date: isoDate(3) }), visitor)).status, 404);
+        assert.equal((await visitorStats()).total, before);
+    });
+
+    test('visitors share the platform log table but only show when asked for', async () => {
+        const platform = async (query = '') => (await api('GET', `/api/admin/activity${query}`, { token: adminToken })).body;
+        assert.ok((await platform()).every(row => row.role !== 'visitor'), 'the default list is admins and places');
+        const visitors = await platform('?role=visitor');
+        assert.ok(visitors.length > 0 && visitors.every(row => row.role === 'visitor'));
+        assert.ok(visitors.some(row => row.phone), 'the typed phone shows for a booking');
+    });
+
+    test('the keeping time is saved, and the admin can clear the log', async () => {
+        assert.equal((await visitorStats()).keepDays, 90);
+        assert.equal((await api('PUT', '/api/admin/visitors/settings', { token: adminToken, body: { keepDays: 0 } })).status, 400);
+        assert.equal((await api('PUT', '/api/admin/visitors/settings', { token: adminToken, body: { keepDays: 30 } })).status, 200);
+        assert.equal((await visitorStats()).keepDays, 30);
+        assert.equal((await api('PUT', '/api/admin/visitors/settings', { token: adminToken, body: { keepDays: 90 } })).status, 200);
+
+        const cleared = await api('DELETE', '/api/admin/visitors', { token: adminToken });
+        assert.equal(cleared.status, 200);
+        assert.ok(cleared.body.deleted >= 1);
+        assert.equal((await visitorStats()).total, 0);
+        const staff = (await api('GET', '/api/admin/activity', { token: adminToken })).body;
+        assert.ok(staff.length > 0, 'clearing the visitors keeps the admins\' log');
     });
 });

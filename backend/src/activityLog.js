@@ -2,8 +2,10 @@
 //   recordActivity       يراقب الطلبات، وبعد نجاح العملية يكتب سطراً في جدول activity_log
 //   registerActivityRoute يعطي الأدمن آخر الأحداث
 // لتسجيل عملية جديدة: أضف سطراً في rules.
-// لا نحفظ أبداً كلمات السر ولا أرقام الجوال ولا بيانات الضيوف.
+// لا نحفظ أبداً كلمات السر. الجدول نفسه يحمل أيضاً أحداث الزوار (actor_role = 'visitor' يكتبها visitorLog.js)،
+// وفي حجز الزائر وطابوره نقرأ اسمه وجواله من جدول bookings نفسه (ما نكررها هنا).
 const { requireAuth, requireAdmin } = require('./auth');
+const { EVENT_BOOKING_ID } = require('./visitorLog');
 
 const LATEST = 500;
 
@@ -73,15 +75,15 @@ async function addEntry(db, { actor = null, role = null, action, target = null }
     );
 }
 
-// الدخول الناجح والفاشل. اسم المستخدم يُحفظ فقط إذا كان لحساب موجود:
+// الدخول الفاشل فقط (إنذار لمن يخمّن كلمات المرور). الدخول الناجح لا يُسجَّل.
+// اسم المستخدم يُحفظ فقط إذا كان لحساب موجود:
 // من يكتب كلمة سره في خانة الاسم بالغلط لا تُحفظ عندنا
-async function recordSignIn(db, req, status) {
-    if (status !== 200 && status !== 401) return;
+async function recordFailedSignIn(db, req) {
     const account = await one(db, "SELECT username, user_type FROM users WHERE username = ? AND user_type IN ('admin', 'provider')", String(req.body?.username || '').trim());
     await addEntry(db, {
         actor: account?.username ?? null,
         role: account?.user_type ?? null,
-        action: status === 200 ? 'login.success' : 'login.failed',
+        action: 'login.failed',
     });
 }
 
@@ -93,7 +95,7 @@ function recordActivity(db) {
         if (!db || req.method === 'GET') return next();
 
         if (req.method === 'POST' && /^\/api\/auth\/login\/?$/i.test(req.path)) {
-            res.on('finish', () => recordSignIn(db, req, res.statusCode).catch(report));
+            res.on('finish', () => { if (res.statusCode === 401) recordFailedSignIn(db, req).catch(report); });
             return next();
         }
 
@@ -128,9 +130,13 @@ function registerActivityRoute(app, { db, requireDatabase }) {
     app.get('/api/admin/activity', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
         try {
             // الوقت كرقم (ثوانٍ) حتى يعرضه المتصفح بتوقيت المستخدم أياً كان توقيت السيرفر
+            // الافتراضي أحداث الأدمن والمنشآت، وأحداث الزوار كثيرة فلا تُعرض إلا بطلبها (?role=visitor) حتى ما تغطي عليها
+            const who = req.query.role === 'visitor' ? "a.actor_role = 'visitor'" : "(a.actor_role IS NULL OR a.actor_role <> 'visitor')";
             const [rows] = await db.promise().query(
-                `SELECT id, actor, actor_role AS role, action, target, target_ar AS targetAr, UNIX_TIMESTAMP(created_at) AS time
-                 FROM activity_log ORDER BY id DESC LIMIT ${LATEST}`,
+                `SELECT a.id, a.actor, a.actor_role AS role, a.action, a.target, a.target_ar AS targetAr,
+                        b.guest_name AS name, b.phone, UNIX_TIMESTAMP(a.created_at) AS time
+                 FROM activity_log a LEFT JOIN bookings b ON b.id = ${EVENT_BOOKING_ID}
+                 WHERE ${who} ORDER BY a.id DESC LIMIT ${LATEST}`,
             );
             res.json(rows);
         } catch (error) {

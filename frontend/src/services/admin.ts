@@ -7,6 +7,7 @@ export type AdminProvider = {
   category: string;
   type_label: string;
   type_label_ar: string;
+  description: string | null;
   contact_info: string;
   location: string;
   location_ar: string;
@@ -36,6 +37,7 @@ const arabicErrors: Record<string, string> = {
   'This booking is no longer active': 'هذا الحجز انتهى أو أُلغي من قبل.',
   'Booking not found': 'الحجز غير موجود، حدّث الصفحة.',
   'Name and description are required in Arabic and English': 'اكتب الاسم والوصف بالعربية والإنجليزية.',
+  'Description is required': 'اكتب وصف المنشأة.',
   'Choose a valid category': 'اختر تصنيفًا صحيحًا.',
   'Price must be zero or more': 'رسوم الدخول لازم تكون صفرًا أو أكثر.',
   'Rating must be between 0 and 5': 'التقييم لازم يكون من 0 إلى 5.',
@@ -235,13 +237,15 @@ export async function cancelBooking(id: number) {
 
 // ───── سجل المنصة (backend/src/activityLog.js) ─────
 export type ActivityEntry = {
-  id: number; actor: string | null; role: 'admin' | 'provider' | null;
+  id: number; actor: string | null; role: 'admin' | 'provider' | 'visitor' | null;
   action: string; target: string | null; targetAr: string | null;
+  name: string | null; phone: string | null; // اسم الزائر وجواله: في حجزه أو طابوره فقط
   time: number; // بالثواني
 };
 
-export async function getActivityLog(): Promise<ActivityEntry[]> {
-  const response = await fetch('/api/admin/activity');
+// الافتراضي أحداث الأدمن والمنشآت. 'visitor' يجيب أحداث الزوار (تُكتب في نفس الجدول)
+export async function getActivityLog(role?: 'visitor'): Promise<ActivityEntry[]> {
+  const response = await fetch(`/api/admin/activity${role ? `?role=${role}` : ''}`);
   if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, 'Failed to load the activity log'));
   return response.json();
 }
@@ -274,8 +278,11 @@ export type ReaderPhoto = {
   prediction: { isLetter: boolean; best: ReaderLetter; alternatives: ReaderLetter[] };
   wrong: boolean; // علّمها الأدمن «خطأ»
   correctLetter: string | null; // الحرف الصحيح كما كتبه الأدمن
+  durationMs: number | null; // مدة القراءة
 };
-export type ReaderPhotos = { keepDays: number; total: number; photos: ReaderPhoto[] };
+// قراءة فشلت: ما لها صورة محفوظة، وتظهر في نفس القائمة بسببها
+export type ReaderFailure = { id: number; reason: string; durationMs: number; time: number };
+export type ReaderPhotos = { keepDays: number; total: number; photos: ReaderPhoto[]; failures: ReaderFailure[] };
 
 const readerUrl = '/api/admin/ai/reader';
 export const readerPhotoImageUrl = (id: number) => `${readerUrl}/photos/${id}/image`;
@@ -332,3 +339,43 @@ export const deleteAllAjaChats = () => ajaRequest<{ deleted: number }>('/chats',
 // يحفظ المدة ويحذف فوراً ما فات منها
 export const saveAjaKeepDays = (keepDays: number) =>
   ajaRequest<{ keepDays: number; deleted: number }>('/settings', { method: 'PUT', body: JSON.stringify({ keepDays }) }, 'Failed to save the setting');
+
+// ───── سجل الزوار (backend/src/visitorLog.js) ─────
+export type VisitorEvent = {
+  id: number;
+  kind: 'page' | 'place' | 'booking' | 'queue';
+  target: string; // اسم الصفحة أو المكان (إنجليزي) وبالعربي في targetAr
+  targetAr: string;
+  name: string | null; // اسم الزائر وجواله: في الحجز والطابور فقط
+  phone: string | null;
+  visitor: string | null; // أول 6 حروف من رقم الزائر العشوائي
+  time: number;
+};
+type VisitorRank = { target: string; targetAr: string; count: number };
+export type VisitorStats = {
+  visitors: { today: number; week: number; month: number };
+  newToday: number;
+  returningToday: number;
+  bookingsToday: number;
+  daily: { day: string; visitors: number; views: number }[]; // آخر 30 يوم، الأقدم أولاً
+  topPages: VisitorRank[];
+  topPlaces: VisitorRank[];
+  features: { planner: number; aja: number; reader: number };
+  latest: VisitorEvent[];
+  total: number;
+  keepDays: number;
+};
+
+async function visitorRequest<T>(url: string, init: RequestInit | undefined, fallback: string): Promise<T> {
+  const response = await fetch(`/api/admin/visitors${url}`, { ...init, headers: headers() });
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, fallback));
+  return response.json();
+}
+
+export const getVisitorStats = () => visitorRequest<VisitorStats>('', undefined, 'Failed to load the visitor log');
+
+// يحفظ المدة ويحذف فوراً ما فات منها
+export const saveVisitorKeepDays = (keepDays: number) =>
+  visitorRequest<{ keepDays: number; deleted: number }>('/settings', { method: 'PUT', body: JSON.stringify({ keepDays }) }, 'Failed to save the setting');
+
+export const deleteAllVisitorEvents = () => visitorRequest<{ deleted: number }>('', { method: 'DELETE' }, 'Failed to delete the visitor log');

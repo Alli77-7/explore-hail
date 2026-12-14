@@ -25,6 +25,7 @@ const { recordActivity, registerActivityRoute } = require("./activityLog");
 const { recordAiUse, registerAiStatsRoute } = require("./aiStats");
 const { registerReaderPhotoRoutes, startPhotoCleanup } = require("./readerPhotos");
 const { registerAjaProxy, registerAjaChatRoutes, startAjaCleanup } = require("./ajaChats");
+const { registerVisitorRoutes, recordVisitorEvent, startVisitorCleanup } = require("./visitorLog");
 
 const app = express();
 useSessionDatabase(db);
@@ -115,7 +116,8 @@ const optionalText = (value, max = 255) => (value === undefined ? undefined : va
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,39}$/;
 // Establishment fields from the admin forms, cut to the size of their database columns.
 // Anything that isn't text (a number, an object) is dropped instead of reaching a query.
-const FIELD_LIMITS = { googleMapsUrl: 500, fullName: 100, businessName: 150, nameAr: 150, category: 20, typeLabel: 100, typeLabelAr: 100, contact: 100, location: 200, locationAr: 200, price: 50, priceAr: 100 };
+const FIELD_LIMITS = { googleMapsUrl: 500, fullName: 100, businessName: 150, nameAr: 150, category: 20, typeLabel: 100, typeLabelAr: 100, contact: 100, location: 200, locationAr: 200, price: 50, priceAr: 100, description: 1000 };
+const DESCRIPTION_REQUIRED = { error: 'Description is required' };
 const INVALID_MAPS_URL = { code: 'INVALID_MAPS_URL', error: 'Paste a Google Maps link (https://maps.app.goo.gl/... or https://www.google.com/maps/...)' };
 // After an establishment is added or its Google Maps link changes, find it on Google in the
 // background (when GOOGLE_MAPS_API_KEY is set), so its rating shows without a manual sync.
@@ -474,6 +476,7 @@ app.post(["/api/bookings", "/api/booking"], async (req, res) => {
         const place = isRestaurant ? await queueAhead(connection, provider.id, queuePosition) : null;
         await connection.commit();
         if (isRestaurant) queueJoins.record(req.ip);
+        recordVisitorEvent(db, req, { kind: isRestaurant ? "queue" : "booking", slug: serviceId, bookingId: bookingResult.insertId });
         // Waiting lists are followed live on the ticket; other requests get a receipt by email.
         if (!isRestaurant && emailTo) {
             sendBookingReceivedEmail(emailTo, {
@@ -568,7 +571,7 @@ app.get('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asyn
     try {
         const [rows] = await db.promise().execute(
             `SELECT sp.id, sp.slug, sp.business_name, sp.name_ar, sp.category, sp.type_label,
-                    sp.type_label_ar, sp.contact_info, sp.location, sp.location_ar, sp.rating,
+                    sp.type_label_ar, sp.description, sp.contact_info, sp.location, sp.location_ar, sp.rating,
                     sp.price_range, sp.price_range_ar, sp.image_url, sp.google_place_id, sp.google_maps_url, sp.google_rating_count, u.id AS user_id, u.username, u.email,
                     u.full_name, u.user_type
              FROM service_providers sp LEFT JOIN users u ON u.id = sp.user_id ORDER BY sp.id DESC`,
@@ -593,7 +596,7 @@ async function ownLoginUserId(connection, providerId) {
 
 app.post('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
     const { username, password, linkProviderId } = req.body || {};
-    const { fullName, businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr, googleMapsUrl } = limitedFields(req.body);
+    const { fullName, businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr, googleMapsUrl, description } = limitedFields(req.body);
     const normalizedUsername = text(username).toLowerCase();
     const linkId = linkProviderId ? Number(linkProviderId) : null;
     if (!normalizedUsername || typeof password !== 'string' || password.length < 8 || password.length > 200) {
@@ -608,6 +611,7 @@ app.post('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asy
     if (linkId === null && (!text(businessName) || !providerCategories.includes(category))) {
         return res.status(400).json({ error: 'Business name and valid category are required' });
     }
+    if (linkId === null && !description) return res.status(400).json(DESCRIPTION_REQUIRED);
     if (googleMapsUrl && !isGoogleMapsUrl(googleMapsUrl)) return res.status(400).json(INVALID_MAPS_URL);
     let connection;
     try {
@@ -643,7 +647,7 @@ app.post('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asy
              (user_id, slug, business_name, name_ar, category, type_label, type_label_ar, description,
               contact_info, rating, price_range, price_range_ar, location, location_ar, image_url, google_maps_url)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '/uploads/services/default.svg', ?)`,
-            [userResult.insertId, slug, text(businessName), text(nameAr) || text(businessName), category, text(typeLabel) || labels.en, text(typeLabelAr) || labels.ar, `${text(businessName)} service`, text(contact), text(price), text(priceAr) || text(price), text(location) || 'Hail, Saudi Arabia', text(locationAr) || 'حائل، المملكة العربية السعودية', googleMapsUrl || null],
+            [userResult.insertId, slug, text(businessName), text(nameAr) || text(businessName), category, text(typeLabel) || labels.en, text(typeLabelAr) || labels.ar, description, text(contact), text(price), text(priceAr) || text(price), text(location) || 'Hail, Saudi Arabia', text(locationAr) || 'حائل، المملكة العربية السعودية', googleMapsUrl || null],
         );
         await connection.commit();
         res.status(201).json({ id: providerResult.insertId, slug, linked: false });
@@ -657,10 +661,11 @@ app.post('/api/admin/providers', requireAuth, requireAdmin, requireDatabase, asy
 });
 
 app.post('/api/admin/services', requireAuth, requireAdmin, requireDatabase, async (req, res) => {
-    const { businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr, googleMapsUrl } = limitedFields(req.body);
+    const { businessName, nameAr, category, typeLabel, typeLabelAr, contact, location, locationAr, price, priceAr, googleMapsUrl, description } = limitedFields(req.body);
     if (!text(businessName) || !text(nameAr) || !providerCategories.includes(category)) {
         return res.status(400).json({ error: 'Business name, Arabic name, and valid category are required' });
     }
+    if (!description) return res.status(400).json(DESCRIPTION_REQUIRED);
     if (googleMapsUrl && !isGoogleMapsUrl(googleMapsUrl)) return res.status(400).json(INVALID_MAPS_URL);
     try {
         const connection = db.promise();
@@ -671,7 +676,7 @@ app.post('/api/admin/services', requireAuth, requireAdmin, requireDatabase, asyn
              (user_id, slug, business_name, name_ar, category, type_label, type_label_ar, description,
               contact_info, rating, price_range, price_range_ar, location, location_ar, image_url, google_maps_url)
              VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '/uploads/services/default.svg', ?)`,
-            [slug, text(businessName), text(nameAr), category, text(typeLabel) || labels.en, text(typeLabelAr) || labels.ar, `${text(businessName)} service`, text(contact), text(price), text(priceAr) || text(price), text(location), text(locationAr) || text(location), googleMapsUrl || null],
+            [slug, text(businessName), text(nameAr), category, text(typeLabel) || labels.en, text(typeLabelAr) || labels.ar, description, text(contact), text(price), text(priceAr) || text(price), text(location), text(locationAr) || text(location), googleMapsUrl || null],
         );
         res.status(201).json({ id: result.insertId, slug, hasAccount: false });
         linkInBackground(result.insertId);
@@ -692,6 +697,8 @@ app.patch('/api/admin/providers/:id', requireAuth, requireAdmin, requireDatabase
     }
     const mapsUrl = optionalText(body.googleMapsUrl, 500);
     if (mapsUrl && !isGoogleMapsUrl(mapsUrl)) return res.status(400).json(INVALID_MAPS_URL);
+    // The description can be left out of an edit (kept as it is), but not sent blank.
+    if (body.description !== undefined && !text(body.description)) return res.status(400).json(DESCRIPTION_REQUIRED);
     // Only fields sent in the request are changed, so editing the name never wipes the
     // contact number, location, or price that the form didn't include.
     const columns = {
@@ -705,6 +712,7 @@ app.patch('/api/admin/providers/:id', requireAuth, requireAdmin, requireDatabase
         price_range_ar: optionalText(body.priceAr, 100),
         type_label: optionalText(body.typeLabel, 100),
         type_label_ar: optionalText(body.typeLabelAr, 100),
+        description: optionalText(body.description, 1000),
     };
     let connection;
     try {
@@ -1000,6 +1008,9 @@ registerAiStatsRoute(app, { db, requireDatabase });
 // Admin: the photos the letter reader looked at (readerPhotos.js)
 registerReaderPhotoRoutes(app, { db, requireDatabase });
 
+// Visitor log: pages and places visitors open (sent by the site), bookings and queue joins (recorded below), and the admin's numbers (visitorLog.js)
+registerVisitorRoutes(app, { db, requireDatabase });
+
 // Aja, the assistant: its chat goes through here so the messages are kept for the admin (ajaChats.js)
 registerAjaProxy(app, { db });
 registerAjaChatRoutes(app, { db, requireDatabase });
@@ -1063,6 +1074,7 @@ async function start() {
         if (db) startGoogleRatingScheduler(db);
         startPhotoCleanup(db);
         startAjaCleanup(db);
+        startVisitorCleanup(db);
     });
 }
 

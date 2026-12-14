@@ -1,4 +1,5 @@
-// صور قارئ الحروف داخل تبويب الذكاء الاصطناعي: الأدمن يشوف كل صورة مع جواب المودل،
+// قراءات قارئ الحروف داخل تبويب الذكاء الاصطناعي، في قائمة وحدة: كل صورة مع جواب المودل ومدة القراءة،
+// والقراءات اللي فشلت (بدون صورة) بسببها. الأدمن يكبّر الصورة في نافذة (Modal) تقفل بـ ✕ أو Esc،
 // يعلّم القراءة الغلط ويكتب الحرف الصحيح، ويتحكم في مدة الاحتفاظ ويحذف.
 // السيرفر في backend/src/readerPhotos.js
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,12 +11,14 @@ import {
   markReaderPhoto,
   readerPhotoImageUrl,
   saveReaderKeepDays,
+  type ReaderFailure,
   type ReaderPhoto,
   type ReaderPhotos,
 } from '../../services/admin';
 import { useLanguage } from '../../hooks/useLanguage';
-import { errorText } from './adminUi';
+import { errorText, failureReasons } from './adminUi';
 import AdminKeepBar from './AdminKeepBar';
+import Modal from '../../components/ui/Modal/Modal';
 
 const PAGE_SIZE = 24;
 const dayOf = (date: Date) => date.toLocaleDateString('en-CA');
@@ -23,6 +26,31 @@ const stamp = (seconds: number) => {
   const date = new Date(seconds * 1000);
   return `${dayOf(date)} ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 };
+
+type Pair = [string, string]; // [إنجليزي، عربي]
+type ReaderItem = { kind: 'photo'; time: number; photo: ReaderPhoto } | { kind: 'failure'; time: number; failure: ReaderFailure };
+
+// رسالة القائمة الفاضية لكل فلتر
+const emptyText: Record<'all' | 'wrong' | 'failed', Pair> = {
+  all: ['No readings yet', 'لا توجد قراءات بعد'],
+  wrong: ['Nothing marked wrong', 'ما فيه صور معلَّمة خطأ'],
+  failed: ['No failed readings', 'ما فيه قراءات فاشلة'],
+};
+const emptyHint: Record<'all' | 'wrong' | 'failed', Pair> = {
+  all: ['Photos visitors send from now on show up here.', 'تظهر هنا الصور التي يرسلها الزوار من الآن فصاعدًا.'],
+  wrong: ['Mark a reading as wrong and it shows up here.', 'علّم قراءة بأنها خطأ وتظهر هنا.'],
+  failed: ['Photos the reader could not read show up here.', 'تظهر هنا الصور التي ما قدر القارئ يقرأها.'],
+};
+
+// مدة القراءة في سطر لحاله تحت التاريخ، عشان ما تختلط الأرقام
+function Duration({ ms }: { ms: number }) {
+  const { pick } = useLanguage();
+  return (
+    <span className="admin-photo-duration">
+      {pick('Reading time', 'مدة القراءة')}: <bdi dir="ltr">{(ms / 1000).toFixed(1)}</bdi> {pick('s', 'ث')}
+    </span>
+  );
+}
 
 type Props = {
   onDone: (text: string) => void;
@@ -38,8 +66,10 @@ export default function AdminReaderPhotos(props: Props) {
   const onDone = (text: string) => latest.current.onDone(text);
   const onFail = (text: string) => latest.current.onFail(text);
   const [data, setData] = useState<ReaderPhotos | null>(null);
-  const [onlyWrong, setOnlyWrong] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'wrong' | 'failed'>('all'); // كل القراءات، المعلَّمة خطأ، أو اللي فشلت
   const [shown, setShown] = useState(PAGE_SIZE);
+  const [viewing, setViewing] = useState<ReaderPhoto | null>(null); // الصورة المكبّرة في النافذة
+  const closeViewer = useCallback(() => setViewing(null), []);
 
   const handle = useCallback((error: unknown, fallback: string) => {
     if (error instanceof AdminRequestError && (error.status === 401 || error.status === 403)) return latest.current.onSignedOut();
@@ -105,8 +135,14 @@ export default function AdminReaderPhotos(props: Props) {
     }
   };
 
-  const photos = (data?.photos ?? []).filter((photo) => !onlyWrong || photo.wrong);
   const wrongCount = (data?.photos ?? []).filter((photo) => photo.wrong).length;
+  const failures = data?.failures ?? [];
+  // القائمة: الصور والقراءات الفاشلة مرتبة بالوقت، الأحدث أول
+  const items: ReaderItem[] = [
+    ...(filter === 'failed' ? [] : (data?.photos ?? []).filter((photo) => filter === 'all' || photo.wrong).map((photo) => ({ kind: 'photo' as const, time: photo.time, photo }))),
+    ...(filter === 'all' || filter === 'failed' ? failures.map((failure) => ({ kind: 'failure' as const, time: failure.time, failure })) : []),
+  ].sort((a, b) => b.time - a.time);
+  const chooseFilter = (value: typeof filter) => { setFilter(value); setShown(PAGE_SIZE); };
 
   return (
     <section className="dashboard-panel">
@@ -114,7 +150,7 @@ export default function AdminReaderPhotos(props: Props) {
         <div>
           <p className="dashboard-eyebrow">{pick('Visible to admins only', 'تظهر للأدمن فقط')}</p>
           <h2>
-            {pick('Photos the reader looked at', 'صور قرأها القارئ')} <span className="admin-count">{data?.total ?? 0}</span>
+            {pick('Letter readings', 'قراءات الحروف')} <span className="admin-count">{(data?.total ?? 0) + failures.length}</span>
           </h2>
         </div>
       </div>
@@ -130,35 +166,55 @@ export default function AdminReaderPhotos(props: Props) {
       />
 
       <div className="admin-chips" role="group" aria-label={pick('Filter photos', 'تصفية الصور')}>
-        <button type="button" className={onlyWrong ? '' : 'is-active'} onClick={() => { setOnlyWrong(false); setShown(PAGE_SIZE); }}>{pick('All', 'الكل')}</button>
-        <button type="button" className={onlyWrong ? 'is-active' : ''} onClick={() => { setOnlyWrong(true); setShown(PAGE_SIZE); }}>
+        <button type="button" className={filter === 'all' ? 'is-active' : ''} onClick={() => chooseFilter('all')}>{pick('All', 'الكل')}</button>
+        <button type="button" className={filter === 'wrong' ? 'is-active' : ''} onClick={() => chooseFilter('wrong')}>
           {pick('Marked wrong', 'المعلَّمة خطأ')} ({wrongCount})
+        </button>
+        <button type="button" className={filter === 'failed' ? 'is-active' : ''} onClick={() => chooseFilter('failed')}>
+          {pick('Failed', 'فشلت')} ({failures.length})
         </button>
       </div>
 
-      {data && photos.length === 0 && (
+      {data && items.length === 0 && (
         <div className="admin-empty">
-          <strong>{onlyWrong ? pick('Nothing marked wrong', 'ما فيه صور معلَّمة خطأ') : pick('No photos yet', 'لا توجد صور بعد')}</strong>
-          <p>{onlyWrong ? pick('Mark a reading as wrong and it shows up here.', 'علّم قراءة بأنها خطأ وتظهر هنا.') : pick('Photos visitors send from now on show up here.', 'تظهر هنا الصور التي يرسلها الزوار من الآن فصاعدًا.')}</p>
+          <strong>{pick(...emptyText[filter])}</strong>
+          <p>{pick(...emptyHint[filter])}</p>
         </div>
       )}
 
       <div className="admin-photo-grid">
-        {photos.slice(0, shown).map((photo) => (
-          <PhotoCard key={photo.id} photo={photo} onMark={mark} onDelete={remove} />
-        ))}
+        {items.slice(0, shown).map((item) => (item.kind === 'photo'
+          ? <PhotoCard key={`photo-${item.photo.id}`} photo={item.photo} onView={setViewing} onMark={mark} onDelete={remove} />
+          : <FailedCard key={`failure-${item.failure.id}`} failure={item.failure} />))}
       </div>
-      {photos.length > shown && (
+      {items.length > shown && (
         <button type="button" className="btn btn-ghost btn-sm admin-more" onClick={() => setShown((value) => value + PAGE_SIZE)}>
           {pick('Show more', 'عرض المزيد')}
         </button>
       )}
+
+      <Modal open={viewing !== null} onClose={closeViewer} labelledBy="admin-photo-view-title">
+        {viewing && (
+          <div className="admin-photo-viewer">
+            <img src={readerPhotoImageUrl(viewing.id)} alt={pick('The photo the visitor sent', 'الصورة اللي أرسلها الزائر')} />
+            <div className="admin-photo-answer">
+              <strong id="admin-photo-view-title">{viewing.prediction.isLetter ? viewing.prediction.best.arabic : pick('Not a letter', 'مو حرف')}</strong>
+              <span>
+                {viewing.prediction.isLetter ? pick(viewing.prediction.best.nameEn, viewing.prediction.best.nameAr) : ''}
+                <bdi dir="ltr"> {viewing.prediction.best.confidence.toFixed(0)}%</bdi>
+              </span>
+            </div>
+            <time dir="ltr">{stamp(viewing.time)}</time>
+          </div>
+        )}
+      </Modal>
     </section>
   );
 }
 
-function PhotoCard({ photo, onMark, onDelete }: {
+function PhotoCard({ photo, onView, onMark, onDelete }: {
   photo: ReaderPhoto;
+  onView: (photo: ReaderPhoto) => void;
   onMark: (photo: ReaderPhoto, wrong: boolean, correctLetter?: string) => void;
   onDelete: (photo: ReaderPhoto) => void;
 }) {
@@ -168,10 +224,10 @@ function PhotoCard({ photo, onMark, onDelete }: {
 
   return (
     <article className={`admin-photo-card${photo.wrong ? ' is-wrong' : ''}`}>
-      {/* الصورة تُفتح كاملة في تبويب جديد */}
-      <a className="admin-photo-image" href={readerPhotoImageUrl(photo.id)} target="_blank" rel="noopener noreferrer" aria-label={pick('Open the photo', 'افتح الصورة')}>
+      {/* الضغط على الصورة يكبّرها في نافذة فوق الصفحة */}
+      <button type="button" className="admin-photo-image" onClick={() => onView(photo)} aria-label={pick('Enlarge the photo', 'كبّر الصورة')}>
         <img src={readerPhotoImageUrl(photo.id)} alt="" loading="lazy" />
-      </a>
+      </button>
       <div className="admin-photo-answer">
         <strong>{photo.prediction.isLetter ? best.arabic : pick('Not a letter', 'مو حرف')}</strong>
         <span>
@@ -180,6 +236,7 @@ function PhotoCard({ photo, onMark, onDelete }: {
         </span>
       </div>
       <time dir="ltr">{stamp(photo.time)}</time>
+      {photo.durationMs !== null && <Duration ms={photo.durationMs} />}
 
       {photo.wrong ? (
         <form
@@ -201,6 +258,22 @@ function PhotoCard({ photo, onMark, onDelete }: {
         </div>
       )}
       <button type="button" className="admin-link-danger" onClick={() => onDelete(photo)}>{pick('Delete', 'حذف')}</button>
+    </article>
+  );
+}
+
+// قراءة فشلت: ما فيها صورة، فنعرض السبب بدلها
+function FailedCard({ failure }: { failure: ReaderFailure }) {
+  const { pick } = useLanguage();
+  return (
+    <article className="admin-photo-card is-failed">
+      <div className="admin-photo-failure" aria-hidden="true">!</div>
+      <div className="admin-photo-answer">
+        <strong>{pick('Could not read', 'تعذّرت القراءة')}</strong>
+      </div>
+      <span className="admin-photo-reason">{pick(...(failureReasons[failure.reason] ?? failureReasons.other))}</span>
+      <time dir="ltr">{stamp(failure.time)}</time>
+      <Duration ms={failure.durationMs} />
     </article>
   );
 }

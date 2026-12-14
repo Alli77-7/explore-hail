@@ -5,10 +5,10 @@ const MAX_KEEP_DAYS = 3650;
 
 const validKeepDays = (days) => Number.isInteger(days) && days >= 1 && days <= MAX_KEEP_DAYS;
 
-async function getKeepDays(db, name) {
+async function getKeepDays(db, name, fallback = DEFAULT_KEEP_DAYS) {
     const [rows] = await db.promise().execute('SELECT value FROM app_settings WHERE name = ?', [name]);
     const days = Number(rows[0]?.value);
-    return validKeepDays(days) ? days : DEFAULT_KEEP_DAYS;
+    return validKeepDays(days) ? days : fallback;
 }
 
 async function saveKeepDays(db, name, days) {

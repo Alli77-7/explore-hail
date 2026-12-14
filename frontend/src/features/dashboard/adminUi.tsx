@@ -6,6 +6,23 @@ import { useLanguage } from '../../hooks/useLanguage';
 
 export type Notice = { kind: 'error' | 'success'; text: string } | null;
 
+// أسباب فشل طلبات الذكاء الاصطناعي كما يرسلها السيرفر [إنجليزي، عربي]، ويستخدمها تبويب الذكاء الاصطناعي ومحادثات أجا
+export const failureReasons: Record<string, [string, string]> = {
+  key: ['The service rejected the key', 'مفتاح الخدمة مرفوض'],
+  limit: ['Provider usage limit reached', 'تجاوزنا حد الاستخدام عند المزوّد'],
+  invalid: ['The answer was not a valid plan', 'الرد لم يكن خطة صالحة'],
+  provider: ['Problem at the provider', 'خلل عند مزوّد الخدمة'],
+  timeout: ['No answer in time', 'تأخر الرد كثيرًا'],
+  network: ['Could not reach the service', 'تعذر الاتصال بالخدمة'],
+  unavailable: ['The letter service was not running', 'خدمة قراءة الحروف لم تكن شغالة'],
+  failed: ['The letter service failed', 'فشلت خدمة قراءة الحروف'],
+  unreadable: ['The photo could not be read', 'الصورة لم تنقرأ'],
+  model_down: ['The AI model did not answer', 'نموذج الذكاء الاصطناعي ما رد'],
+  agent_down: ['Aja\'s service was not running', 'خادم أجا ما كان شغالًا'],
+  agent_failed: ['Aja failed to answer', 'أجا ما قدر يرد'],
+  other: ['Another error', 'خطأ آخر'],
+};
+
 // نص الخطأ القادم من السيرفر، أو النص البديل إذا ما فيه
 export const errorText = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 

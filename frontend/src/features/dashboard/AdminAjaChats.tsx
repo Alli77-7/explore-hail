@@ -1,5 +1,6 @@
-// محادثات أجا داخل تبويب الذكاء الاصطناعي: الأدمن يشوف قائمة المحادثات، يفتح أي واحدة ويقرأ الرسائل،
-// يشوف الردود اللي قيّمها الزائر 👎، ويتحكم في مدة الاحتفاظ ويحذف.
+// محادثات أجا داخل تبويب الذكاء الاصطناعي: الأدمن يشوف قائمة المحادثات، يفتح أي واحدة ويقرأ الرسائل
+// ويشوف الردود اللي قيّمها الزائر 👎، ويتحكم في مدة الاحتفاظ ويحذف.
+// هذي القائمة الوحيدة لأجا، ما فيه قائمة طلبات ثانية.
 // السيرفر في backend/src/ajaChats.js
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -24,6 +25,18 @@ const stamp = (seconds: number) => {
   return `${dayOf(date)} ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 };
 
+type Pair = [string, string]; // [إنجليزي، عربي]
+
+// رسالة القائمة الفاضية لكل فلتر
+const emptyText: Record<'all' | 'down', Pair> = {
+  all: ['No chats yet', 'لا توجد محادثات بعد'],
+  down: ['No thumbs down', 'ما فيه تقييم 👎'],
+};
+const emptyHint: Record<'all' | 'down', Pair> = {
+  all: ['Chats with Aja from now on show up here.', 'تظهر هنا محادثات الزوار مع أجا من الآن فصاعدًا.'],
+  down: ['Chats where a visitor rated a reply 👎 show up here.', 'تظهر هنا المحادثات اللي قيّم فيها الزائر رد أجا 👎.'],
+};
+
 type Props = {
   onDone: (text: string) => void;
   onFail: (text: string) => void;
@@ -39,7 +52,7 @@ export default function AdminAjaChats(props: Props) {
   const onFail = (text: string) => latest.current.onFail(text);
 
   const [data, setData] = useState<AjaChats | null>(null);
-  const [onlyDown, setOnlyDown] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'down'>('all'); // كل المحادثات، أو اللي فيها 👎
   const [shown, setShown] = useState(PAGE_SIZE);
   const [openId, setOpenId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AjaMessage[] | null>(null);
@@ -108,8 +121,10 @@ export default function AdminAjaChats(props: Props) {
     }
   };
 
-  const chats = (data?.chats ?? []).filter((chat) => !onlyDown || chat.down > 0);
-  const downCount = (data?.chats ?? []).filter((chat) => chat.down > 0).length;
+  const all = data?.chats ?? [];
+  const downCount = all.filter((chat) => chat.down > 0).length;
+  const chats = all.filter((chat) => filter === 'all' || chat.down > 0);
+  const chooseFilter = (value: typeof filter) => { setFilter(value); setShown(PAGE_SIZE); };
 
   return (
     <section className="dashboard-panel">
@@ -133,16 +148,16 @@ export default function AdminAjaChats(props: Props) {
       />
 
       <div className="admin-chips" role="group" aria-label={pick('Filter chats', 'تصفية المحادثات')}>
-        <button type="button" className={onlyDown ? '' : 'is-active'} onClick={() => { setOnlyDown(false); setShown(PAGE_SIZE); }}>{pick('All', 'الكل')}</button>
-        <button type="button" className={onlyDown ? 'is-active' : ''} onClick={() => { setOnlyDown(true); setShown(PAGE_SIZE); }}>
+        <button type="button" className={filter === 'all' ? 'is-active' : ''} onClick={() => chooseFilter('all')}>{pick('All', 'الكل')}</button>
+        <button type="button" className={filter === 'down' ? 'is-active' : ''} onClick={() => chooseFilter('down')}>
           {pick('With a thumbs down', 'فيها 👎')} ({downCount})
         </button>
       </div>
 
       {data && chats.length === 0 && (
         <div className="admin-empty">
-          <strong>{onlyDown ? pick('No thumbs down', 'ما فيه تقييم 👎') : pick('No chats yet', 'لا توجد محادثات بعد')}</strong>
-          <p>{onlyDown ? pick('Chats where a visitor rated a reply 👎 show up here.', 'تظهر هنا المحادثات اللي قيّم فيها الزائر رد أجا 👎.') : pick('Chats with Aja from now on show up here.', 'تظهر هنا محادثات الزوار مع أجا من الآن فصاعدًا.')}</p>
+          <strong>{pick(...emptyText[filter])}</strong>
+          <p>{pick(...emptyHint[filter])}</p>
         </div>
       )}
 
