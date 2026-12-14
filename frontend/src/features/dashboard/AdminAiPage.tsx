@@ -1,58 +1,36 @@
 // تبويب الذكاء الاصطناعي: هل مخطط الرحلات وقارئ الحروف وأجا يعملون، وكم طلباً وصلهم وفشل.
 // السيرفر يسجل الطلبات ويفحص الخدمة في backend/src/aiStats.js
 // صور القارئ وعلامات «خطأ» في AdminReaderPhotos.tsx، ومحادثات أجا في AdminAjaChats.tsx
+// الضغط على طلب في قائمة المخطط يفتح تفاصيله (طلب الزائر والخطة): AdminPlannerRequest.tsx
+// أجا وقارئ الحروف ما لهم قائمة طلبات: كل واحد له قائمة وحدة فيها كل شي
+//   أجا: محادثاته ومدة كل رد وأسباب الفشل (AdminAjaChats.tsx)
+//   القارئ: صوره وقراءاته الفاشلة (AdminReaderPhotos.tsx)
 // لإضافة خدمة جديدة: أضفها في AiStatus (services/admin.ts) ثم في labels و statusOf هنا
 import { useCallback, useEffect, useState } from 'react';
 import { AdminRequestError, getAiStatus, type AiRequest, type AiStatus } from '../../services/admin';
 import { useLanguage } from '../../hooks/useLanguage';
-import { AdminNotice, useAdminSignOut, useNotice } from './adminUi';
+import { AdminNotice, failureReasons, useAdminSignOut, useNotice } from './adminUi';
 import AdminAjaChats from './AdminAjaChats';
 import AdminReaderPhotos from './AdminReaderPhotos';
+import AdminPlannerKeep from './AdminPlannerKeep';
+import AdminPlannerRequest from './AdminPlannerRequest';
 
 type ServiceId = 'planner' | 'reader' | 'aja';
 type State = 'ok' | 'bad' | 'idle'; // لون النقطة: أخضر، أحمر، رمادي
 type Pair = [string, string]; // [إنجليزي، عربي]
 
-// أسباب الفشل كما يرسلها السيرفر
-const reasonNames: Record<string, Pair> = {
-  key: ['The service rejected the key', 'مفتاح الخدمة مرفوض'],
-  limit: ['Provider usage limit reached', 'تجاوزنا حد الاستخدام عند المزوّد'],
-  invalid: ['The answer was not a valid plan', 'الرد لم يكن خطة صالحة'],
-  provider: ['Problem at the provider', 'خلل عند مزوّد الخدمة'],
-  timeout: ['No answer in time', 'تأخر الرد كثيرًا'],
-  network: ['Could not reach the service', 'تعذر الاتصال بالخدمة'],
-  unavailable: ['The letter service was not running', 'خدمة قراءة الحروف لم تكن شغالة'],
-  failed: ['The letter service failed', 'فشلت خدمة قراءة الحروف'],
-  unreadable: ['The photo could not be read', 'الصورة لم تنقرأ'],
-  model_down: ['The AI model did not answer', 'نموذج الذكاء الاصطناعي ما رد'],
-  agent_down: ['Aja\'s service was not running', 'خادم أجا ما كان شغالًا'],
-  agent_failed: ['Aja failed to answer', 'أجا ما قدر يرد'],
-  other: ['Another error', 'خطأ آخر'],
+// نصوص كل خدمة
+const labels: Record<ServiceId, { name: Pair; today: Pair }> = {
+  planner: { name: ['Trip planner', 'مخطط الرحلات'], today: ['Plans asked for', 'خطط طلبها الزوار'] },
+  reader: { name: ['Letter reader', 'قارئ الحروف'], today: ['Photos visitors sent', 'صور أرسلها الزوار'] },
+  aja: { name: ['Aja', 'أجا'], today: ['Messages visitors sent', 'رسائل أرسلها الزوار'] },
 };
 
-// نصوص كل خدمة
-const labels: Record<ServiceId, { name: Pair; today: Pair; list: Pair; done: Pair; empty: Pair }> = {
-  planner: {
-    name: ['Trip planner', 'مخطط الرحلات'],
-    today: ['Plans asked for', 'خطط طلبها الزوار'],
-    list: ['Planner requests', 'طلبات المخطط'],
-    done: ['Plan delivered', 'وصلت الخطة'],
-    empty: ['Plans asked for from now on show up here.', 'تظهر هنا الخطط المطلوبة من الآن فصاعدًا.'],
-  },
-  reader: {
-    name: ['Letter reader', 'قارئ الحروف'],
-    today: ['Photos visitors sent', 'صور أرسلها الزوار'],
-    list: ['Letter readings', 'قراءات الحروف'],
-    done: ['Photo read', 'انقرأت الصورة'],
-    empty: ['Photos sent from now on show up here.', 'تظهر هنا الصور المرسلة من الآن فصاعدًا.'],
-  },
-  aja: {
-    name: ['Aja', 'أجا'],
-    today: ['Messages visitors sent', 'رسائل أرسلها الزوار'],
-    list: ['Aja requests', 'طلبات أجا'],
-    done: ['Aja answered', 'أجا رد'],
-    empty: ['Messages sent to Aja from now on show up here.', 'تظهر هنا الرسائل المرسلة لأجا من الآن فصاعدًا.'],
-  },
+// نصوص قائمة طلبات المخطط (الوحيد اللي له قائمة طلبات)
+const plannerList: { list: Pair; done: Pair; empty: Pair } = {
+  list: ['Planner requests', 'طلبات المخطط'],
+  done: ['Plan delivered', 'وصلت الخطة'],
+  empty: ['Plans asked for from now on show up here.', 'تظهر هنا الخطط المطلوبة من الآن فصاعدًا.'],
 };
 
 const filters: { id: 'all' | 'ok' | 'failed'; en: string; ar: string }[] = [
@@ -78,6 +56,8 @@ export default function AdminAiPage() {
   const [service, setService] = useState<ServiceId>('planner');
   const [filter, setFilter] = useState<(typeof filters)[number]['id']>('all');
   const [shown, setShown] = useState(PAGE_SIZE);
+  const [openId, setOpenId] = useState<number | null>(null); // الطلب المفتوح تفاصيله
+  const [keepVersion, setKeepVersion] = useState(0); // يزيد لما تتغير طلبات المخطط المحفوظة
 
   const load = useCallback(async () => {
     try {
@@ -100,7 +80,7 @@ export default function AdminAiPage() {
     return () => window.clearInterval(timer);
   }, [load]);
 
-  const reasonName = (item: AiRequest) => pick(...(reasonNames[item.reason ?? 'other'] ?? reasonNames.other));
+  const reasonName = (item: AiRequest) => pick(...(failureReasons[item.reason ?? 'other'] ?? failureReasons.other));
 
   // الحالة: المخطط من آخر طلب حقيقي (لا نرسل طلباً تجريبياً حتى لا نستهلك من حد المزوّد)،
   // وقارئ الحروف من فحص مباشر لأن سؤاله مجاني
@@ -128,9 +108,18 @@ export default function AdminAiPage() {
     setService(id);
     setFilter('all');
     setShown(PAGE_SIZE);
+    setOpenId(null);
+  };
+
+  // بعد حذف طلب أو تغيير مدة الاحتفاظ: نقفل التفاصيل ونحدّث القائمة
+  const refreshRequests = () => {
+    setOpenId(null);
+    setKeepVersion((value) => value + 1);
+    load();
   };
 
   const text = labels[service];
+  const listText = service === 'planner' ? plannerList : null; // أجا والقارئ بدون قائمة طلبات
   const stats = data?.[service];
   const requests = stats?.recent ?? [];
   const filtered = requests.filter((item) => filter === 'all' || (filter === 'ok') === Boolean(item.ok));
@@ -144,7 +133,7 @@ export default function AdminAiPage() {
         <div>
           <p className="dashboard-eyebrow">Explore Hail · {pick('Admin', 'لوحة الإدارة')}</p>
           <h1>{pick('AI', 'الذكاء الاصطناعي')}</h1>
-          <p>{pick('Whether the trip planner, the letter reader and Aja are working and how often they are used. The reader keeps the photos it looked at and Aja keeps its chats, so you can check them. What visitors write to the planner is never saved.', 'هل مخطط الرحلات وقارئ الحروف وأجا يعملون، وكم مرة استُخدموا. القارئ يحفظ الصور اللي قرأها وأجا يحفظ محادثاته عشان تراجعها هنا، أما ما يكتبه الزائر في المخطط فلا يُحفظ.')}</p>
+          <p>{pick('Whether the trip planner, the letter reader and Aja are working and how often they are used. Click a request or a chat to see what the visitor wrote and what came back. The reader keeps the photos it looked at, Aja keeps its chats and the planner keeps its requests and plans, so you can check them here.', 'هل مخطط الرحلات وقارئ الحروف وأجا يعملون، وكم مرة استُخدموا. اضغط على أي طلب أو محادثة تشوف ما كتبه الزائر وما رد به النظام. القارئ يحفظ الصور وأجا يحفظ محادثاته والمخطط يحفظ طلباته وخططه، عشان تراجعها هنا.')}</p>
         </div>
       </header>
 
@@ -188,57 +177,83 @@ export default function AdminAiPage() {
       {service === 'reader' && <AdminReaderPhotos onDone={succeed} onFail={fail} onSignedOut={logout} />}
       {service === 'aja' && <AdminAjaChats onDone={succeed} onFail={fail} onSignedOut={logout} />}
 
-      <section className="dashboard-panel">
-        <div className="admin-list-heading">
-          <div>
-            <p className="dashboard-eyebrow">{pick('Latest 500 requests', 'آخر 500 طلب')}</p>
-            <h2>
-              {pick(...text.list)} <span className="admin-count">{filtered.length}</span>
-            </h2>
+      {listText && (
+        <section className="dashboard-panel">
+          <div className="admin-list-heading">
+            <div>
+              <p className="dashboard-eyebrow">{pick('Latest 500 requests', 'آخر 500 طلب')}</p>
+              <h2>
+                {pick(...listText.list)} <span className="admin-count">{filtered.length}</span>
+              </h2>
+            </div>
           </div>
-        </div>
 
-        <div className="admin-chips" role="group" aria-label={pick('Filter by result', 'تصفية حسب النتيجة')}>
-          {filters.map((item) => (
-            <button key={item.id} type="button" className={filter === item.id ? 'is-active' : ''} onClick={() => { setFilter(item.id); setShown(PAGE_SIZE); }}>
-              {pick(item.en, item.ar)}
+          {service === 'planner' && (
+            <AdminPlannerKeep version={keepVersion} onChanged={refreshRequests} onDone={succeed} onFail={fail} onSignedOut={logout} />
+          )}
+
+          <div className="admin-chips" role="group" aria-label={pick('Filter by result', 'تصفية حسب النتيجة')}>
+            {filters.map((item) => (
+              <button key={item.id} type="button" className={filter === item.id ? 'is-active' : ''} onClick={() => { setFilter(item.id); setShown(PAGE_SIZE); }}>
+                {pick(item.en, item.ar)}
+              </button>
+            ))}
+          </div>
+
+          {loading && (
+            <div className="admin-skeletons" aria-label={pick('Loading', 'جارٍ التحميل')}>
+              {[0, 1, 2].map((key) => <div key={key} className="admin-skeleton" />)}
+            </div>
+          )}
+          {!loading && filtered.length === 0 && (
+            <div className="admin-empty">
+              <strong>{requests.length ? pick('No matching results', 'لا توجد نتائج مطابقة') : pick('No requests yet', 'لا توجد طلبات بعد')}</strong>
+              <p>{requests.length ? pick('Try another filter.', 'جرّب تصفية أخرى.') : pick(...listText.empty)}</p>
+            </div>
+          )}
+
+          <div className="admin-rows">
+            {filtered.slice(0, shown).map((item) => {
+              const head = (
+                <>
+                  <time dir="ltr" dateTime={new Date(item.time * 1000).toISOString()}>{stamp(item.time)}</time>
+                  <div className="admin-provider-info">
+                    <strong className={item.ok ? '' : 'is-danger'}>
+                      {item.ok ? pick(...listText.done) : pick('Request failed', 'فشل الطلب')}
+                      {item.hasDetails && <span className={`admin-chevron${openId === item.id ? ' is-open' : ''}`} aria-hidden="true" />}
+                    </strong>
+                    {!item.ok && <span>{reasonName(item)}</span>}
+                    {item.preview && <span className="admin-request-preview">{item.preview}</span>}
+                  </div>
+                  <div className="admin-log-actor">
+                    <bdi>{(item.durationMs / 1000).toFixed(1)} {pick('s', 'ث')}</bdi>
+                    <small>{pick('Response time', 'مدة الرد')}</small>
+                  </div>
+                </>
+              );
+              return (
+                <article className="admin-chat" key={item.id}>
+                  {item.hasDetails ? (
+                    <button type="button" className="admin-log-row admin-row-button" aria-expanded={openId === item.id} onClick={() => setOpenId(openId === item.id ? null : item.id)}>
+                      {head}
+                    </button>
+                  ) : (
+                    <div className="admin-log-row">{head}</div>
+                  )}
+                  {openId === item.id && service === 'planner' && (
+                    <AdminPlannerRequest usageId={item.id} onDeleted={refreshRequests} onDone={succeed} onFail={fail} onSignedOut={logout} />
+                  )}
+                </article>
+              );
+            })}
+          </div>
+          {filtered.length > shown && (
+            <button type="button" className="btn btn-ghost btn-sm admin-more" onClick={() => setShown((value) => value + PAGE_SIZE)}>
+              {pick('Show more', 'عرض المزيد')}
             </button>
-          ))}
-        </div>
-
-        {loading && (
-          <div className="admin-skeletons" aria-label={pick('Loading', 'جارٍ التحميل')}>
-            {[0, 1, 2].map((key) => <div key={key} className="admin-skeleton" />)}
-          </div>
-        )}
-        {!loading && filtered.length === 0 && (
-          <div className="admin-empty">
-            <strong>{requests.length ? pick('No matching results', 'لا توجد نتائج مطابقة') : pick('No requests yet', 'لا توجد طلبات بعد')}</strong>
-            <p>{requests.length ? pick('Try another filter.', 'جرّب تصفية أخرى.') : pick(...text.empty)}</p>
-          </div>
-        )}
-
-        <div className="admin-rows">
-          {filtered.slice(0, shown).map((item) => (
-            <article className="admin-log-row" key={item.id}>
-              <time dir="ltr" dateTime={new Date(item.time * 1000).toISOString()}>{stamp(item.time)}</time>
-              <div className="admin-provider-info">
-                <strong className={item.ok ? '' : 'is-danger'}>{item.ok ? pick(...text.done) : pick('Request failed', 'فشل الطلب')}</strong>
-                {!item.ok && <span>{reasonName(item)}</span>}
-              </div>
-              <div className="admin-log-actor">
-                <bdi>{(item.durationMs / 1000).toFixed(1)} {pick('s', 'ث')}</bdi>
-                <small>{pick('Response time', 'مدة الرد')}</small>
-              </div>
-            </article>
-          ))}
-        </div>
-        {filtered.length > shown && (
-          <button type="button" className="btn btn-ghost btn-sm admin-more" onClick={() => setShown((value) => value + PAGE_SIZE)}>
-            {pick('Show more', 'عرض المزيد')}
-          </button>
-        )}
-      </section>
+          )}
+        </section>
+      )}
     </>
   );
 }

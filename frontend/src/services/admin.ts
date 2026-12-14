@@ -7,6 +7,8 @@ export type AdminProvider = {
   category: string;
   type_label: string;
   type_label_ar: string;
+  description: string | null;
+  description_ar: string | null;
   contact_info: string;
   location: string;
   location_ar: string;
@@ -36,6 +38,7 @@ const arabicErrors: Record<string, string> = {
   'This booking is no longer active': 'هذا الحجز انتهى أو أُلغي من قبل.',
   'Booking not found': 'الحجز غير موجود، حدّث الصفحة.',
   'Name and description are required in Arabic and English': 'اكتب الاسم والوصف بالعربية والإنجليزية.',
+  'Description is required in Arabic and English': 'اكتب وصف المنشأة بالعربية والإنجليزية.',
   'Choose a valid category': 'اختر تصنيفًا صحيحًا.',
   'Price must be zero or more': 'رسوم الدخول لازم تكون صفرًا أو أكثر.',
   'Rating must be between 0 and 5': 'التقييم لازم يكون من 0 إلى 5.',
@@ -252,6 +255,8 @@ export type AiRequest = {
   reason: string | null; // سبب الفشل بكلمة، مثل key أو unreadable
   durationMs: number;
   time: number; // بالثواني
+  hasDetails: boolean; // للطلب تفاصيل محفوظة: الصف يفتح عند الضغط عليه
+  preview: string | null; // بداية كلام الزائر (سؤاله لأجا أو طلبه للمخطط)
 };
 export type AiServiceStats = { total: number; failed: number; recent: AiRequest[] };
 export type AiStatus = {
@@ -274,8 +279,11 @@ export type ReaderPhoto = {
   prediction: { isLetter: boolean; best: ReaderLetter; alternatives: ReaderLetter[] };
   wrong: boolean; // علّمها الأدمن «خطأ»
   correctLetter: string | null; // الحرف الصحيح كما كتبه الأدمن
+  durationMs: number | null; // مدة القراءة
 };
-export type ReaderPhotos = { keepDays: number; total: number; photos: ReaderPhoto[] };
+// قراءة فشلت: ما لها صورة محفوظة، وتظهر في نفس القائمة بسببها
+export type ReaderFailure = { id: number; reason: string; durationMs: number; time: number };
+export type ReaderPhotos = { keepDays: number; total: number; photos: ReaderPhoto[]; failures: ReaderFailure[] };
 
 const readerUrl = '/api/admin/ai/reader';
 export const readerPhotoImageUrl = (id: number) => `${readerUrl}/photos/${id}/image`;
@@ -309,9 +317,14 @@ export type AjaChat = {
   time: number; // آخر رسالة، بالثواني
   up: number; // تقييمات 👍
   down: number; // تقييمات 👎
+  failed: number; // كم طلب في المحادثة فشل (أجا ما رد)
 };
 export type AjaChats = { keepDays: number; total: number; chats: AjaChat[] };
-export type AjaMessage = { id: number; role: 'user' | 'assistant'; content: string; rating: 'up' | 'down' | null; time: number };
+export type AjaMessage = {
+  id: number; role: 'user' | 'assistant'; content: string; rating: 'up' | 'down' | null; time: number;
+  durationMs: number | null; // مدة الرد (على ردّ أجا). فارغة في الرسائل القديمة
+  failure: string | null; // سبب فشل الطلب (على سؤال الزائر اللي أجا ما رد عليه)، مثل model_down
+};
 
 async function ajaRequest<T>(url: string, init: RequestInit | undefined, fallback: string): Promise<T> {
   const response = await fetch(`/api/admin/ai/aja${url}`, init && { ...init, headers: headers() });
@@ -332,3 +345,42 @@ export const deleteAllAjaChats = () => ajaRequest<{ deleted: number }>('/chats',
 // يحفظ المدة ويحذف فوراً ما فات منها
 export const saveAjaKeepDays = (keepDays: number) =>
   ajaRequest<{ keepDays: number; deleted: number }>('/settings', { method: 'PUT', body: JSON.stringify({ keepDays }) }, 'Failed to save the setting');
+
+// ───── طلبات مخطط الرحلات (backend/src/plannerRequests.js) ─────
+export type PlannerRequest = {
+  days: number;
+  interests: string[];
+  request: string; // نص الزائر الحر، وقد يكون فارغ
+  lang: 'ar' | 'en';
+  feedback: string | null; // ملاحظات الزائر إذا كان الطلب تعديلاً على خطة سابقة
+};
+type PlannerPlaceName = { name: string; nameAr: string };
+export type PlannerPlan = {
+  understanding: { travelers: string; tripDays: number; pace: string; interests: string[]; summary: string };
+  insights: { quote: string; decision: string }[];
+  stay: (PlannerPlaceName & { reason: string }) | null;
+  days: { day: number; theme: string; activities: (PlannerPlaceName & { time: string; reason: string })[] }[];
+};
+export type PlannerRequestDetails = { request: PlannerRequest; plan: PlannerPlan | null }; // plan فارغ إذا فشل الطلب
+export type PlannerSettings = { keepDays: number; total: number };
+
+async function plannerRequest<T>(url: string, init: RequestInit | undefined, fallback: string): Promise<T> {
+  const response = await fetch(`/api/admin/ai/planner${url}`, init && { ...init, headers: headers() });
+  if (!response.ok) throw new AdminRequestError(response.status, await errorMessage(response, fallback));
+  return response.json();
+}
+
+export const getPlannerRequest = (usageId: number) =>
+  plannerRequest<PlannerRequestDetails>(`/requests/${usageId}`, undefined, 'Failed to load the request');
+
+export const deletePlannerRequest = (usageId: number) =>
+  plannerRequest<{ deleted: number }>(`/requests/${usageId}`, { method: 'DELETE' }, 'Failed to delete the request');
+
+export const deleteAllPlannerRequests = () =>
+  plannerRequest<{ deleted: number }>('/requests', { method: 'DELETE' }, 'Failed to delete the requests');
+
+export const getPlannerSettings = () => plannerRequest<PlannerSettings>('/settings', undefined, 'Failed to load the setting');
+
+// يحفظ المدة ويحذف فوراً ما فات منها
+export const savePlannerKeepDays = (keepDays: number) =>
+  plannerRequest<{ keepDays: number; deleted: number }>('/settings', { method: 'PUT', body: JSON.stringify({ keepDays }) }, 'Failed to save the setting');

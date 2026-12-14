@@ -1,7 +1,7 @@
 // Brings an existing database up to date with the columns this version of the server needs.
 // Each column is probed with a zero-row SELECT (no information_schema / SHOW COLUMNS, which
 // need server temp files), so running it again changes nothing.
-// The same changes are in database/migrations/20261204_restaurant_waitlist.sql for manual use.
+// The same changes are in database/migrations/ (for example 20261204_restaurant_waitlist.sql) for manual use.
 
 async function hasColumn(db, table, column) {
     try {
@@ -56,6 +56,15 @@ async function ensureSchema(pool) {
     }
     if (!(await hasColumn(db, 'aja_messages', 'id'))) {
         await run(AJA_MESSAGES_TABLE, 'added aja_messages table');
+    }
+    if (!(await hasColumn(db, 'aja_messages', 'usage_id'))) {
+        await run('ALTER TABLE aja_messages ADD COLUMN usage_id INT NULL, ADD INDEX idx_aja_messages_usage (usage_id)', 'added aja_messages.usage_id');
+    }
+    if (!(await hasColumn(db, 'service_providers', 'description_ar'))) {
+        await run('ALTER TABLE service_providers ADD COLUMN description_ar TEXT NULL AFTER description', 'added service_providers.description_ar');
+    }
+    if (!(await hasColumn(db, 'planner_requests', 'id'))) {
+        await run(PLANNER_REQUESTS_TABLE, 'added planner_requests table');
     }
 }
 
@@ -114,7 +123,7 @@ const READER_PHOTOS_TABLE = `CREATE TABLE IF NOT EXISTS reader_photos (
 )`;
 
 // What visitors and Aja (the assistant) said to each other, for the admin to review (written by ajaChats.js).
-// rating is the visitor's thumbs up/down on an assistant reply.
+// rating is the visitor's thumbs up/down on an assistant reply; usage_id is the matching ai_usage row.
 const AJA_MESSAGES_TABLE = `CREATE TABLE IF NOT EXISTS aja_messages (
     id INT AUTO_INCREMENT PRIMARY KEY,
     conversation_id VARCHAR(64) NOT NULL,
@@ -123,9 +132,23 @@ const AJA_MESSAGES_TABLE = `CREATE TABLE IF NOT EXISTS aja_messages (
     reply_id VARCHAR(40) NULL,
     language CHAR(2) NOT NULL DEFAULT 'ar',
     rating ENUM('up', 'down') NULL,
+    usage_id INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_aja_messages_chat (conversation_id, id),
-    INDEX idx_aja_messages_reply (reply_id)
+    INDEX idx_aja_messages_reply (reply_id),
+    INDEX idx_aja_messages_usage (usage_id)
+)`;
+
+// What a visitor asked the trip planner and the plan it got back, for the admin to review (written by plannerRequests.js).
+// request is the visitor's JSON (days, interests, free text, language, revision feedback); plan is NULL when the request failed.
+const PLANNER_REQUESTS_TABLE = `CREATE TABLE IF NOT EXISTS planner_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    usage_id INT NOT NULL,
+    request TEXT NOT NULL,
+    plan MEDIUMTEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE INDEX idx_planner_requests_usage (usage_id),
+    INDEX idx_planner_requests_created (created_at)
 )`;
 
 module.exports = { ensureSchema };

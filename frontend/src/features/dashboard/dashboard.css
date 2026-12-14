@@ -267,7 +267,7 @@
 .admin-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-top: 6px; align-items: start; }
 .admin-photo-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-card); }
 .admin-photo-card.is-wrong { border-color: var(--color-red); }
-.admin-photo-image { display: block; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius-xs); background: var(--color-muted); }
+.admin-photo-image { display: block; width: 100%; padding: 0; border: 0; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius-xs); background: var(--color-muted); cursor: zoom-in; }
 .admin-photo-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .admin-photo-answer { display: flex; align-items: baseline; gap: 8px; }
 .admin-photo-answer strong { font-size: 1.6rem; line-height: 1; }
@@ -301,3 +301,36 @@
   .admin-chat-head time { grid-column: 1 / -1; text-align: start; justify-self: start; }
   .admin-bubble { max-width: 100%; }
 }
+
+/* طلبات المخطط: الصف يفتح تفاصيله تحته (يستخدم .admin-chat و .admin-bubble فوق) */
+.admin-chat > .admin-log-row { border-top: 0; }
+.admin-row-button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.admin-row-button:hover { background: var(--color-muted); }
+.admin-chevron { display: inline-block; width: 7px; height: 7px; margin-inline-start: 10px; border: solid currentColor; border-width: 0 2px 2px 0; opacity: .6; transform: translateY(-3px) rotate(45deg); transition: transform .2s ease; }
+.admin-chevron.is-open { transform: translateY(1px) rotate(-135deg); }
+.admin-request-preview { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-soft); }
+.admin-detail-muted { color: var(--color-text-soft); font-size: .85rem; }
+.admin-plan { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-card); }
+.admin-plan small { color: var(--color-text-soft); font-weight: 800; }
+.admin-plan p { margin: 0; line-height: 1.8; overflow-wrap: anywhere; }
+.admin-plan h3 { margin: 6px 0 2px; font-size: .95rem; }
+.admin-plan-list { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; line-height: 1.8; overflow-wrap: anywhere; }
+.admin-plan-list time { color: var(--color-text-soft); font-weight: 700; }
+
+/* محادثات أجا: مدة الرد تحت ردّ أجا، وسبب الفشل تحت السؤال اللي ما انجاب عليه */
+.admin-bubble-note { color: var(--color-text-soft); font-size: .78rem; font-weight: 700; }
+.admin-bubble-note.is-failed { color: var(--color-red); }
+[data-theme='dark'] .admin-bubble-note.is-failed { color: #fda29b; }
+
+/* الصورة المكبّرة في النافذة */
+.admin-photo-viewer { display: grid; gap: 10px; padding: 18px; }
+.admin-photo-viewer img { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--radius-sm); background: var(--color-muted); }
+.admin-photo-viewer time { color: var(--color-text-soft); font-size: .8rem; font-weight: 700; }
+
+/* قراءة فشلت: بطاقة بدون صورة */
+.admin-photo-card.is-failed { border-style: dashed; }
+.admin-photo-card.is-failed .admin-photo-answer strong { font-size: 1.05rem; line-height: 1.5; }
+.admin-photo-failure { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-xs); background: var(--color-muted); color: var(--color-red); font-size: 2.4rem; font-weight: 800; }
+[data-theme='dark'] .admin-photo-failure { color: #fda29b; }
+.admin-photo-duration { color: var(--color-text-soft); font-size: .78rem; font-weight: 700; }
+.admin-photo-reason { color: var(--color-text-soft); font-size: .85rem; font-weight: 700; line-height: 1.6; }

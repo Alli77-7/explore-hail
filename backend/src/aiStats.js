@@ -3,7 +3,7 @@
 //   registerAiStatsRoute  يعطي الأدمن الأرقام
 // الخدمات: planner (مخطط الرحلات) و reader (قارئ الحروف الثمودية) و aja (المساعد الذكي، يسجّله ajaChats.js).
 // لإضافة خدمة جديدة: سجّلها بنفس recordAiUse باسم جديد، وأضفها في جواب الرابط بجانب الباقي.
-// هنا نسجل الأرقام فقط. صور قارئ الحروف تنحفظ بشكل منفصل في readerPhotos.js ولا نحفظ ما يكتبه الزائر في المخطط.
+// هنا نسجل الأرقام فقط. تفاصيل الطلبات تنحفظ بشكل منفصل: صور القارئ في readerPhotos.js، وطلبات المخطط وخططها في plannerRequests.js، ومحادثات أجا في ajaChats.js.
 const { requireAuth, requireAdmin } = require('./auth');
 
 const LATEST = 500;
@@ -43,18 +43,29 @@ async function recordAiUse(db, service, startedAt, failure = null) {
     }
 }
 
+// تفاصيل كل طلب لقائمة الأدمن (للمخطط فقط): has = هل له تفاصيل محفوظة (الصفحة تفتح الصف عند الضغط عليه)،
+// preview = بداية كلام الزائر عشان يظهر في الصف نفسه.
+// القارئ صوره تظهر في قسمها، وأجا تظهر رسائله داخل محادثاته (ajaChats.js)، فما لهم تفاصيل هنا
+const PLANNER_DETAILS = {
+    has: 'EXISTS (SELECT 1 FROM planner_requests d WHERE d.usage_id = ai_usage.id)',
+    preview: "(SELECT LEFT(JSON_UNQUOTE(JSON_EXTRACT(d.request, '$.request')), 100) FROM planner_requests d WHERE d.usage_id = ai_usage.id)",
+};
+const NO_DETAILS = { has: '0', preview: 'NULL' };
+
 async function serviceStats(db, service) {
     const [[totals]] = await db.promise().execute(
         'SELECT COUNT(*) AS total, COALESCE(SUM(ok = 0), 0) AS failed FROM ai_usage WHERE service = ?',
         [service],
     );
+    const details = service === 'planner' ? PLANNER_DETAILS : NO_DETAILS;
     // الوقت كرقم (ثوانٍ) حتى يعرضه المتصفح بتوقيت المستخدم
     const [recent] = await db.promise().execute(
-        `SELECT id, ok, reason, duration_ms AS durationMs, UNIX_TIMESTAMP(created_at) AS time
+        `SELECT id, ok, reason, duration_ms AS durationMs, UNIX_TIMESTAMP(created_at) AS time,
+                ${details.has} AS hasDetails, ${details.preview} AS preview
          FROM ai_usage WHERE service = ? ORDER BY id DESC LIMIT ${LATEST}`,
         [service],
     );
-    return { total: Number(totals.total), failed: Number(totals.failed), recent };
+    return { total: Number(totals.total), failed: Number(totals.failed), recent: recent.map((row) => ({ ...row, hasDetails: Boolean(row.hasDetails) })) };
 }
 
 // يسأل خدمة قراءة الحروف إن كانت شغالة والمودل محمّل. السؤال مجاني، فنسأل كل مرة

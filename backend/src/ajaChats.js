@@ -39,8 +39,8 @@ function failureOf(status) {
 async function saveMessages(db, rows) {
     for (const row of rows) {
         await db.promise().execute(
-            'INSERT INTO aja_messages (conversation_id, role, content, reply_id, language) VALUES (?, ?, ?, ?, ?)',
-            [row.conversationId, row.role, row.content, row.replyId || null, row.language],
+            'INSERT INTO aja_messages (conversation_id, role, content, reply_id, language, usage_id) VALUES (?, ?, ?, ?, ?, ?)',
+            [row.conversationId, row.role, row.content, row.replyId || null, row.language, row.usageId],
         );
     }
 }
@@ -67,15 +67,16 @@ async function record(db, { path, body, startedAt, status, answer, failure }) {
 
         // /chat و /confirm: ما نحسب الطلب المرفوض قبل ما يصل لأجا (جلسة منتهية، طلب ناقص)
         if (!failure && status >= 400 && status < 500) return;
-        await recordAiUse(db, 'aja', startedAt, failure || (status >= 500 ? failureOf(status) : null));
+        // usageId يربط الرسائل بسطر الإحصاء، عشان الأدمن يفتح الطلب ويشوف سؤاله وردّه
+        const usageId = await recordAiUse(db, 'aja', startedAt, failure || (status >= 500 ? failureOf(status) : null));
         if (!validChat) return;
 
         const rows = [];
         if (path === '/chat' && typeof body.message === 'string') {
-            rows.push({ conversationId, role: 'user', content: body.message, language });
+            rows.push({ conversationId, role: 'user', content: body.message, language, usageId });
         }
         if (status === 200 && typeof answer?.reply === 'string') {
-            rows.push({ conversationId, role: 'assistant', content: answer.reply, replyId: String(answer.reply_id || '').slice(0, 40), language });
+            rows.push({ conversationId, role: 'assistant', content: answer.reply, replyId: String(answer.reply_id || '').slice(0, 40), language, usageId });
         }
         await saveMessages(db, rows);
     } catch (error) {
@@ -157,8 +158,10 @@ function registerAjaChatRoutes(app, { db, requireDatabase }) {
                         MAX(UNIX_TIMESTAMP(m.created_at)) AS time,
                         COALESCE(SUM(m.rating = 'down'), 0) AS down,
                         COALESCE(SUM(m.rating = 'up'), 0) AS up,
+                        COUNT(DISTINCT CASE WHEN u.ok = 0 THEN m.usage_id END) AS failed,
                         (SELECT f.content FROM aja_messages f WHERE f.conversation_id = m.conversation_id AND f.role = 'user' ORDER BY f.id LIMIT 1) AS first
-                 FROM aja_messages m GROUP BY m.conversation_id ORDER BY MAX(m.id) DESC LIMIT ${LATEST_CHATS}`,
+                 FROM aja_messages m LEFT JOIN ai_usage u ON u.id = m.usage_id
+                 GROUP BY m.conversation_id ORDER BY MAX(m.id) DESC LIMIT ${LATEST_CHATS}`,
             );
             const [[count]] = await query('SELECT COUNT(DISTINCT conversation_id) AS total FROM aja_messages');
             res.json({
@@ -166,7 +169,7 @@ function registerAjaChatRoutes(app, { db, requireDatabase }) {
                 total: Number(count.total),
                 chats: rows.map((row) => ({
                     id: row.id, first: (row.first || '').slice(0, 120), messages: Number(row.messages),
-                    time: Number(row.time), down: Number(row.down), up: Number(row.up),
+                    time: Number(row.time), down: Number(row.down), up: Number(row.up), failed: Number(row.failed),
                 })),
             });
         } catch (error) {
@@ -176,12 +179,23 @@ function registerAjaChatRoutes(app, { db, requireDatabase }) {
 
     app.get('/api/admin/ai/aja/chats/:chat', ...admin, async (req, res) => {
         try {
+            // من سطر الإحصاء (ai_usage): مدة الرد تحت ردّ أجا، وسبب الفشل تحت السؤال اللي ما انجاب عليه.
+            // الرسائل القديمة قبل ما نربطها بالإحصاء ما فيها هذي المعلومات
             const [rows] = await query(
-                'SELECT id, role, content, rating, UNIX_TIMESTAMP(created_at) AS time FROM aja_messages WHERE conversation_id = ? ORDER BY id',
+                `SELECT m.id, m.role, m.content, m.rating, UNIX_TIMESTAMP(m.created_at) AS time,
+                        u.ok AS usageOk, u.reason AS usageReason, u.duration_ms AS durationMs
+                 FROM aja_messages m LEFT JOIN ai_usage u ON u.id = m.usage_id
+                 WHERE m.conversation_id = ? ORDER BY m.id`,
                 [req.params.chat],
             );
             if (!rows.length) return res.status(404).json({ error: 'Chat not found' });
-            res.json({ messages: rows.map((row) => ({ id: row.id, role: row.role, content: row.content, rating: row.rating, time: Number(row.time) })) });
+            res.json({
+                messages: rows.map((row) => ({
+                    id: row.id, role: row.role, content: row.content, rating: row.rating, time: Number(row.time),
+                    durationMs: row.role === 'assistant' && row.durationMs != null ? Number(row.durationMs) : null,
+                    failure: row.role === 'user' && row.usageOk === 0 ? row.usageReason || 'other' : null,
+                })),
+            });
         } catch (error) {
             fail(res, 'Failed to load the chat')(error);
         }

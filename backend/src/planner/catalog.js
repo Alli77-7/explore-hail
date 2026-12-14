@@ -34,7 +34,7 @@ async function getCatalog(connection) {
         `),
         query(connection, `
             SELECT slug AS id, business_name AS name, name_ar AS nameAr, category, category AS type,
-                   type_label AS typeLabel, type_label_ar AS typeLabelAr, description,
+                   type_label AS typeLabel, type_label_ar AS typeLabelAr, description, description_ar AS descriptionAr,
                    contact_info AS contact, rating, price_range AS price, price_range_ar AS priceAr,
                    location, location_ar AS locationAr, image_url AS image,
                    google_place_id AS googlePlaceId, google_maps_url AS googleMapsUrl,

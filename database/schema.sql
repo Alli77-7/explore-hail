@@ -52,6 +52,7 @@ CREATE TABLE service_providers (
     type_label VARCHAR(100),
     type_label_ar VARCHAR(100),
     description TEXT,
+    description_ar TEXT,
     contact_info VARCHAR(100),
     rating DECIMAL(2, 1) DEFAULT 0.0,
     price_range VARCHAR(50),

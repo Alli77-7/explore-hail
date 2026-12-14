@@ -23,8 +23,8 @@ const categoryNames: Record<string, [string, string]> = {
   cars: ["Trip cars and gear", "سيارات وتجهيز رحلات"],
 };
 
-const emptyService = { businessName: "", nameAr: "", category: "tour", contact: "", location: "", price: "", googleMapsUrl: "", image: null as File | null };
-const emptyAccount = { username: "", password: "", businessName: "", nameAr: "", category: "hotel", contact: "", location: "", price: "", googleMapsUrl: "", linkProviderId: "" };
+const emptyService = { businessName: "", nameAr: "", category: "tour", contact: "", location: "", price: "", googleMapsUrl: "", description: "", descriptionAr: "", image: null as File | null };
+const emptyAccount = { username: "", password: "", businessName: "", nameAr: "", category: "hotel", contact: "", location: "", price: "", googleMapsUrl: "", description: "", descriptionAr: "", linkProviderId: "" };
 type ServiceForm = typeof emptyService;
 type AccountForm = typeof emptyAccount;
 type Tab = "service" | "account";
@@ -107,6 +107,8 @@ export default function DashboardPage() {
       location: provider.location || "",
       price: provider.price_range || "",
       googleMapsUrl: provider.google_maps_url || "",
+      description: provider.description || "",
+      descriptionAr: provider.description_ar || "",
       linkProviderId: "",
     });
     editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -351,6 +353,12 @@ export default function DashboardPage() {
               <Field label={pick("Google Maps link", "رابط قوقل ماب")} hint={pick("(optional, links the rating automatically)", "(اختياري، يربط التقييم تلقائيًا)")}>
                 <input className="input" type="url" dir="ltr" placeholder="https://maps.app.goo.gl/..." value={serviceForm.googleMapsUrl} onChange={(e) => updateService("googleMapsUrl", e.target.value)} />
               </Field>
+              <Field label={pick("Arabic description", "الوصف بالعربية")} hint={pick("(used by the trip planner and Aja)", "(يستفيد منه المخطط الذكي وأجا)")} required>
+                <textarea className="input admin-textarea" dir="rtl" maxLength={1000} value={serviceForm.descriptionAr} onChange={(e) => updateService("descriptionAr", e.target.value)} required />
+              </Field>
+              <Field label={pick("English description", "الوصف بالإنجليزية")} hint={pick("(used by the trip planner and Aja)", "(يستفيد منه المخطط الذكي وأجا)")} required>
+                <textarea className="input admin-textarea" dir="ltr" maxLength={1000} value={serviceForm.description} onChange={(e) => updateService("description", e.target.value)} required />
+              </Field>
             </div>
             <div className="admin-form-footer">
               <button className="btn btn-primary" type="submit" disabled={busy}>
@@ -447,6 +455,12 @@ export default function DashboardPage() {
                   <Field label={pick("Google Maps link", "رابط قوقل ماب")} hint={pick("(optional, links the rating automatically)", "(اختياري، يربط التقييم تلقائيًا)")}>
                     <input className="input" type="url" dir="ltr" placeholder="https://maps.app.goo.gl/..." value={accountForm.googleMapsUrl} onChange={(e) => updateAccount("googleMapsUrl", e.target.value)} />
                   </Field>
+                <Field label={pick("Arabic description", "الوصف بالعربية")} hint={pick("(used by the trip planner and Aja)", "(يستفيد منه المخطط الذكي وأجا)")} required>
+                  <textarea className="input admin-textarea" dir="rtl" maxLength={1000} value={accountForm.descriptionAr} onChange={(e) => updateAccount("descriptionAr", e.target.value)} required />
+                </Field>
+                <Field label={pick("English description", "الوصف بالإنجليزية")} hint={pick("(used by the trip planner and Aja)", "(يستفيد منه المخطط الذكي وأجا)")} required>
+                  <textarea className="input admin-textarea" dir="ltr" maxLength={1000} value={accountForm.description} onChange={(e) => updateAccount("description", e.target.value)} required />
+                </Field>
                 </>
               )}
             </div>

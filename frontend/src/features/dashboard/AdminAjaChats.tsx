@@ -1,5 +1,6 @@
-// محادثات أجا داخل تبويب الذكاء الاصطناعي: الأدمن يشوف قائمة المحادثات، يفتح أي واحدة ويقرأ الرسائل،
-// يشوف الردود اللي قيّمها الزائر 👎، ويتحكم في مدة الاحتفاظ ويحذف.
+// محادثات أجا داخل تبويب الذكاء الاصطناعي: الأدمن يشوف قائمة المحادثات، يفتح أي واحدة ويقرأ الرسائل
+// (ومدة كل رد، وسبب فشل السؤال اللي أجا ما رد عليه)، يشوف الردود اللي قيّمها الزائر 👎،
+// ويتحكم في مدة الاحتفاظ ويحذف. هذي القائمة الوحيدة لأجا، ما فيه قائمة طلبات ثانية.
 // السيرفر في backend/src/ajaChats.js
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -14,7 +15,7 @@ import {
   type AjaMessage,
 } from '../../services/admin';
 import { useLanguage } from '../../hooks/useLanguage';
-import { errorText } from './adminUi';
+import { errorText, failureReasons } from './adminUi';
 import AdminKeepBar from './AdminKeepBar';
 
 const PAGE_SIZE = 25;
@@ -22,6 +23,20 @@ const dayOf = (date: Date) => date.toLocaleDateString('en-CA');
 const stamp = (seconds: number) => {
   const date = new Date(seconds * 1000);
   return `${dayOf(date)} ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+};
+
+type Pair = [string, string]; // [إنجليزي، عربي]
+
+// رسالة القائمة الفاضية لكل فلتر
+const emptyText: Record<'all' | 'down' | 'failed', Pair> = {
+  all: ['No chats yet', 'لا توجد محادثات بعد'],
+  down: ['No thumbs down', 'ما فيه تقييم 👎'],
+  failed: ['No failures', 'ما فيه فشل'],
+};
+const emptyHint: Record<'all' | 'down' | 'failed', Pair> = {
+  all: ['Chats with Aja from now on show up here.', 'تظهر هنا محادثات الزوار مع أجا من الآن فصاعدًا.'],
+  down: ['Chats where a visitor rated a reply 👎 show up here.', 'تظهر هنا المحادثات اللي قيّم فيها الزائر رد أجا 👎.'],
+  failed: ['Chats where Aja could not answer show up here.', 'تظهر هنا المحادثات اللي أجا ما قدر يرد فيها.'],
 };
 
 type Props = {
@@ -39,7 +54,7 @@ export default function AdminAjaChats(props: Props) {
   const onFail = (text: string) => latest.current.onFail(text);
 
   const [data, setData] = useState<AjaChats | null>(null);
-  const [onlyDown, setOnlyDown] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'down' | 'failed'>('all'); // كل المحادثات، اللي فيها 👎، أو اللي فيها فشل
   const [shown, setShown] = useState(PAGE_SIZE);
   const [openId, setOpenId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AjaMessage[] | null>(null);
@@ -108,8 +123,11 @@ export default function AdminAjaChats(props: Props) {
     }
   };
 
-  const chats = (data?.chats ?? []).filter((chat) => !onlyDown || chat.down > 0);
-  const downCount = (data?.chats ?? []).filter((chat) => chat.down > 0).length;
+  const all = data?.chats ?? [];
+  const downCount = all.filter((chat) => chat.down > 0).length;
+  const failedCount = all.filter((chat) => chat.failed > 0).length;
+  const chats = all.filter((chat) => filter === 'all' || (filter === 'down' ? chat.down > 0 : chat.failed > 0));
+  const chooseFilter = (value: typeof filter) => { setFilter(value); setShown(PAGE_SIZE); };
 
   return (
     <section className="dashboard-panel">
@@ -133,16 +151,19 @@ export default function AdminAjaChats(props: Props) {
       />
 
       <div className="admin-chips" role="group" aria-label={pick('Filter chats', 'تصفية المحادثات')}>
-        <button type="button" className={onlyDown ? '' : 'is-active'} onClick={() => { setOnlyDown(false); setShown(PAGE_SIZE); }}>{pick('All', 'الكل')}</button>
-        <button type="button" className={onlyDown ? 'is-active' : ''} onClick={() => { setOnlyDown(true); setShown(PAGE_SIZE); }}>
+        <button type="button" className={filter === 'all' ? 'is-active' : ''} onClick={() => chooseFilter('all')}>{pick('All', 'الكل')}</button>
+        <button type="button" className={filter === 'down' ? 'is-active' : ''} onClick={() => chooseFilter('down')}>
           {pick('With a thumbs down', 'فيها 👎')} ({downCount})
+        </button>
+        <button type="button" className={filter === 'failed' ? 'is-active' : ''} onClick={() => chooseFilter('failed')}>
+          {pick('With a failure', 'فيها فشل')} ({failedCount})
         </button>
       </div>
 
       {data && chats.length === 0 && (
         <div className="admin-empty">
-          <strong>{onlyDown ? pick('No thumbs down', 'ما فيه تقييم 👎') : pick('No chats yet', 'لا توجد محادثات بعد')}</strong>
-          <p>{onlyDown ? pick('Chats where a visitor rated a reply 👎 show up here.', 'تظهر هنا المحادثات اللي قيّم فيها الزائر رد أجا 👎.') : pick('Chats with Aja from now on show up here.', 'تظهر هنا محادثات الزوار مع أجا من الآن فصاعدًا.')}</p>
+          <strong>{emptyText[filter][0] ? pick(...(emptyText[filter] as Pair)) : ''}</strong>
+          <p>{pick(...emptyHint[filter])}</p>
         </div>
       )}
 
@@ -154,6 +175,7 @@ export default function AdminAjaChats(props: Props) {
               <strong>{chat.first || '—'}</strong>
               <span className="admin-chat-meta">
                 {pick(`${chat.messages} messages`, `${chat.messages} رسالة`)}
+                {chat.failed > 0 && <b className="is-down"> ⚠ {pick(`${chat.failed} failed`, `فشل ${chat.failed}`)}</b>}
                 {chat.down > 0 && <b className="is-down"> 👎 {chat.down}</b>}
                 {chat.up > 0 && <b> 👍 {chat.up}</b>}
               </span>
@@ -168,6 +190,12 @@ export default function AdminAjaChats(props: Props) {
                       {message.rating && <> · {message.rating === 'down' ? '👎' : '👍'}</>}
                     </small>
                     <p>{message.content}</p>
+                    {message.durationMs !== null && <span className="admin-bubble-note">{(message.durationMs / 1000).toFixed(1)} {pick('s', 'ث')}</span>}
+                    {message.failure && (
+                      <span className="admin-bubble-note is-failed">
+                        {pick('Aja did not answer: ', 'أجا ما رد: ')}{pick(...(failureReasons[message.failure] ?? failureReasons.other))}
+                      </span>
+                    )}
                   </div>
                 ))}
                 <button type="button" className="admin-link-danger" onClick={() => remove(chat)}>{pick('Delete this chat', 'احذف هذه المحادثة')}</button>
