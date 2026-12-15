@@ -42,7 +42,9 @@ function parseRevision(revision) {
 }
 
 // قالب الرد: الموديل ما يقدر يرجع إلا الشكل هذا
-function buildPlanSchema({ allPlaceIds, hotelIds }) {
+function buildPlanSchema({ allPlaceIds, hotelIds, restaurants }) {
+ // الغداء العام متاح للموديل فقط إذا ما عندنا ولا مطعم
+ const specialIds = restaurants.length ? ["free-time"] : SPECIAL_IDS;
  return {
     type: "object",
     properties: {
@@ -93,7 +95,7 @@ function buildPlanSchema({ allPlaceIds, hotelIds }) {
                             type: "object",
                             properties: {
                                 time: { type: "string", description: "24h time HH:MM" },
-                                placeId: { type: "string", enum: [...allPlaceIds, ...SPECIAL_IDS] },
+                                placeId: { type: "string", enum: [...allPlaceIds, ...specialIds] },
                                 reason: { type: "string", description: "One short sentence: why this, at this time, for these travelers" },
                             },
                             required: ["time", "placeId", "reason"],
@@ -133,7 +135,9 @@ function buildMessages({ interests, days, request, lang, revision }, catalog) {
         `The request wins over the form selections. If the request does not mention a duration, use the form's days. Cap the trip at ${MAX_DAYS} days.`,
         "Step 2: write insights that link exact phrases from the request to your decisions. If there is no request, quote the form selections instead.",
         "Step 3: build the plan. Days start around 09:00 and end by 22:00 with one lunch around 13:00.",
-        "Lunch: whenever the traveler asks for a restaurant, local food or a meal somewhere, use a restaurant from the catalog by its id. Use \"local-lunch\" only when the request says nothing about food. Use \"free-time\" for rest blocks.",
+        restaurants.length
+            ? "Lunch is always a restaurant from the catalog, by its id, at about 13:00. Never put an attraction at lunch time. Use \"free-time\" for rest blocks."
+            : "There are no restaurants in the catalog: use \"local-lunch\" for lunch. Use \"free-time\" for rest blocks.",
         "Every day must have at least one attraction, a lunch and an evening cafe. The evening cafe is at 18:00 or later, so a full day never ends before 18:00. Relaxed pace (families, elderly, kids): one or two attractions a day, a cafe, and at most one free-time block. Balanced: two or three attractions. Packed: three or four.",
         "Use all the cafes and restaurants across the trip instead of always using the same one.",
         "Never mention facilities, gardens, services or details that are not written in the catalog. Use only the catalog's descriptions.",
@@ -203,23 +207,98 @@ function validatePlan(raw, catalog) {
     };
 }
 
-// كلمات تدل أن المسافر يبي مطعم حقيقي للغداء، مو بلوك «غداء محلي» عام
-const FOOD_WORDS = /restaurant|local food|meal|مطعم|مطاعم|أكل|اكل|طعام|مأكولات|وجبة/i;
+// الموديل الصغير ما يلتزم دايم بالتعليمات: يرجّع غداء عام بدون مطعم، أو يوم فيه محطتين بس.
+// الدوال هذي تكمّل الخطة من أماكننا، فما نعتمد على الموديل في شكل اليوم.
 
-// الموديل الصغير أحيانًا يرجّع "local-lunch" حتى لو المسافر طلب مطعم. هنا نبدله بمطاعم من الكتالوج،
-// ونوزّع المطاعم على الأيام (الأقل استخدامًا أول) عشان ما يتكرر نفس المطعم
+// يختار الأقل استخدامًا في الرحلة كلها، عشان ما يتكرر نفس المكان
+function leastUsedPicker(places, days) {
+    const timesUsed = new Map(places.map(place => [String(place.id), 0]));
+    for (const { placeId } of days.flatMap(day => day.activities)) {
+        if (timesUsed.has(placeId)) timesUsed.set(placeId, timesUsed.get(placeId) + 1);
+    }
+    return () => {
+        const [placeId] = [...timesUsed.entries()].sort((a, b) => a[1] - b[1])[0];
+        timesUsed.set(placeId, timesUsed.get(placeId) + 1);
+        return placeId;
+    };
+}
+
+// نبدل "local-lunch" بمطاعم من الكتالوج موزّعة على الأيام
 function swapLunchForRestaurants(days, restaurants) {
     if (!restaurants.length) return days;
-    const timesUsed = new Map(restaurants.map(restaurant => [String(restaurant.id), 0]));
+    const nextRestaurant = leastUsedPicker(restaurants, days);
     return days.map(day => ({
         ...day,
-        activities: day.activities.map(activity => {
-            if (activity.placeId !== "local-lunch") return activity;
-            const [placeId] = [...timesUsed.entries()].sort((a, b) => a[1] - b[1])[0];
-            timesUsed.set(placeId, timesUsed.get(placeId) + 1);
-            return { ...activity, placeId };
-        }),
+        activities: day.activities.map(activity =>
+            activity.placeId === "local-lunch" ? { ...activity, placeId: nextRestaurant() } : activity),
     }));
+}
+
+// المسافر قال ما يبي كوفي أو يبي يرجع بدري، أو ما يبي مطاعم: ما نضيفها غصب
+const NO_CAFE = /(بدون|بلا|ما\s?(?:ا|أ|ن)?بي|no|without)\s+(?:ال)?(كوفي|كافيه|قهوة|مقهى|مقاهي|cafe|coffee)|(نرجع|ارجع|أرجع|ننام|return|back|finish|sleep)\s+(?:\S+\s+){0,3}(بدري|مبكر|early)/i;
+// «ما أبي غداء محلي» معناها يبي مطعم حقيقي، فنعتمد هنا على «بدون» بس
+const NO_RESTAURANT = /(بدون|بلا|without)\s+(?:ال)?(مطعم|مطاعم|غداء(?!\s+محلي)|restaurant|lunch)/i;
+
+const FILL_REASONS = {
+    ar: { lunch: "وقفة الغداء قبل ما تكملون يومكم", attraction: "مشوار العصر بعد الغداء", cafe: "ختام هادئ لليوم" },
+    en: { lunch: "A lunch stop before the rest of the day", attraction: "An afternoon visit after lunch", cafe: "A calm end to the day" },
+};
+const LUNCH_FROM = "12:00";
+const AFTERNOON_FROM = "15:00";
+const EVENING_FROM = "18:00";
+
+// كل يوم فيه: غداء في مطعم، ومعلمين (واحد إذا الرحلة هادية)، وكوفي في المساء.
+// ما نحذف شي اختاره الموديل؛ ننقل اللي وقته على الغداء للعصر، ونضيف الناقص
+function completeDays(plan, catalog, { request = "", interests = [], lang = "ar", revision = null } = {}) {
+    const { attractions, restaurants, cafes } = catalog;
+    const wishes = `${request} ${revision?.feedback || ""}`;
+    const reasons = FILL_REASONS[lang] || FILL_REASONS.ar;
+    const idsOf = places => new Set(places.map(place => String(place.id)));
+    const attractionIds = idsOf(attractions);
+    const restaurantIds = idsOf(restaurants);
+    const cafeIds = idsOf(cafes);
+
+    const days = swapLunchForRestaurants(plan.days, restaurants);
+    const wantsLunch = restaurants.length > 0 && !NO_RESTAURANT.test(wishes);
+    const wantsCafe = cafes.length > 0 && !NO_CAFE.test(wishes);
+    const nextRestaurant = leastUsedPicker(restaurants, days);
+    const nextCafe = leastUsedPicker(cafes, days);
+
+    // المعالم اللي ما انزارت، والمناسبة لاهتمامات المسافر أول
+    const visited = new Set(days.flatMap(day => day.activities.map(activity => activity.placeId)));
+    const categories = [...interests, ...plan.understanding.interests].flatMap(interest => interestCategories[interest] || []);
+    const unvisited = attractions
+        .filter(place => !visited.has(String(place.id)))
+        .sort((a, b) => categories.includes(b.category) - categories.includes(a.category));
+    // في التعديل ما نزيد معالم: ممكن المسافر طلب يخفف
+    const attractionsPerDay = plan.understanding.pace === "relaxed" || revision ? 1 : 2;
+
+    return days.map(day => {
+        let activities = day.activities.map(activity => ({ ...activity }));
+        const has = ids => activities.some(activity => ids.has(activity.placeId));
+
+        if (wantsLunch && !has(restaurantIds)) {
+            // الوقت اللي على الغداء ينتقل للعصر، وإذا العصر مشغول ينتقل للضحى
+            const afternoonTaken = activities.some(({ time }) => time >= AFTERNOON_FROM && time < EVENING_FROM);
+            activities
+                .filter(({ time }) => time >= LUNCH_FROM && time < AFTERNOON_FROM)
+                .forEach((activity, index) => { activity.time = afternoonTaken || index > 0 ? "11:00" : "16:30"; });
+            activities.push({ time: "13:00", placeId: nextRestaurant(), reason: reasons.lunch });
+        }
+
+        const attractionCount = activities.filter(activity => attractionIds.has(activity.placeId)).length;
+        const afternoonFree = !activities.some(({ time }) => time >= AFTERNOON_FROM && time < EVENING_FROM);
+        if (attractionCount < attractionsPerDay && afternoonFree && unvisited.length) {
+            activities.push({ time: "16:30", placeId: String(unvisited.shift().id), reason: reasons.attraction });
+        }
+
+        if (wantsCafe && !has(cafeIds)) {
+            const lastTime = activities.reduce((latest, { time }) => (time > latest ? time : latest), "");
+            activities.push({ time: lastTime >= "20:00" ? "21:30" : "20:00", placeId: nextCafe(), reason: reasons.cafe });
+        }
+
+        return { ...day, activities: activities.sort((a, b) => a.time.localeCompare(b.time)) };
+    });
 }
 
 // محاولة وحدة: ترجع الخطة بعد الفحص + عدد الأيام اللي كان المفروض تطلع عليه
@@ -262,9 +341,7 @@ async function requestPlan(preferences, catalog, apiKey) {
 
     if (!plan) throw new Error("AI returned an invalid plan");
 
-    const wantsFood = [preferences.request, preferences.revision?.feedback].some(text => FOOD_WORDS.test(text || "")) ||
-        (preferences.interests || []).includes("food");
-    if (wantsFood) plan.days = swapLunchForRestaurants(plan.days, catalog.restaurants);
+    plan.days = completeDays(plan, catalog, preferences);
 
     // بدون طلب مكتوب ولا تعديل: عدد الأيام من النموذج. غير كذا: العدد اللي فهمه الموديل من الكلام
     const stated = Number(raw.understanding?.tripDays);
@@ -300,4 +377,4 @@ async function generatePlan(preferences, connection) {
     throw lastError;
 }
 
-module.exports = { parsePreferences, generatePlan, swapLunchForRestaurants };
+module.exports = { parsePreferences, generatePlan, swapLunchForRestaurants, completeDays };

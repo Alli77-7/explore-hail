@@ -103,8 +103,6 @@ export async function buildItinerary({
     service => service.type === 'cafe'
   ), variant);
 
-  const lovesFood = interests.includes('food');
-
   const plan: PlanDay[] = [];
 
   for (let day = 1; day <= days; day++) {
@@ -113,7 +111,7 @@ export async function buildItinerary({
     const ids: string[] = [
       String(places[(index * 2) % places.length].id),
 
-      lovesFood && restaurants.length > 0
+      restaurants.length > 0
         ? restaurants[index % restaurants.length].id
         : 'local-lunch',
 
