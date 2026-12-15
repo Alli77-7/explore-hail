@@ -22,6 +22,6 @@
   background: rgba(215, 166, 66, 0.12);
 }
 
-.lang-switcher:lang(ar) {
-  font-family: var(--font-ar);
+.lang-switcher .active {
+  color: var(--color-gold-light);
 }

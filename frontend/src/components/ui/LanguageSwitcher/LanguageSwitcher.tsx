@@ -1,14 +1,19 @@
-// One button that offers the other language: the current one is already on screen.
+// زر واحد يبدّل اللغة: AR-EN، واللغة الحالية بالذهبي
 import { useLanguage } from '../../../hooks/useLanguage';
 import './LanguageSwitcher.css';
 
 export default function LanguageSwitcher() {
-  const { lang, setLang } = useLanguage();
-  const next = lang === 'ar' ? 'en' : 'ar';
+  const { lang, setLang, pick } = useLanguage();
 
   return (
-    <button type="button" className="lang-switcher" lang={next} onClick={() => setLang(next)}>
-      {next === 'en' ? 'English' : 'العربية'}
+    <button
+      type="button"
+      className="lang-switcher"
+      dir="ltr"
+      aria-label={pick('AR-EN: switch to Arabic', 'AR-EN: التبديل إلى الإنجليزية')}
+      onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+    >
+      <span className={lang === 'ar' ? 'active' : undefined}>AR</span>-<span className={lang === 'en' ? 'active' : undefined}>EN</span>
     </button>
   );
 }

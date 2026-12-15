@@ -1,6 +1,6 @@
 .navbar {
   --nav-glass: rgba(10, 15, 19, 0.48);
-  --nav-panel: rgba(14, 19, 23, 0.88);
+  --nav-panel: rgba(14, 19, 23, 0.98);
   --nav-line: rgba(255, 255, 255, 0.09);
   --nav-soft: rgba(255, 255, 255, 0.68);
   --nav-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -198,8 +198,8 @@
 }
 
 .morphing-dropdown {
-  position: fixed;
-  top: calc(var(--navbar-height) + 9px);
+  position: absolute;
+  top: calc(100% + 9px);
   z-index: 1001;
   overflow: hidden;
   color: #fff;

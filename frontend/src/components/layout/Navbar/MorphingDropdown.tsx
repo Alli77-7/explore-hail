@@ -70,7 +70,10 @@ export default function MorphingDropdown({
       const triggerRect = trigger.getBoundingClientRect();
       const height = Math.ceil(measuredContent.getBoundingClientRect().height);
       const centeredX = triggerRect.left + triggerRect.width / 2 - width / 2;
-      const x = Math.min(Math.max(16, centeredX), window.innerWidth - width - 16);
+      const viewportX = Math.min(Math.max(16, centeredX), window.innerWidth - width - 16);
+      // القائمة مكانها محسوب من الشريط العائم نفسه، مو من طرف الشاشة
+      const navbar = trigger.closest('nav');
+      const x = viewportX - (navbar ? navbar.getBoundingClientRect().left + navbar.clientLeft : 0);
 
       if (!wasOpenRef.current) setFirstOpen(true);
       setMetrics({ x, width, height });

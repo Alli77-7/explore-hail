@@ -19,14 +19,6 @@ const smartItems = [
     description: 'Build a personalized itinerary around Hail.',
     descriptionAr: 'أنشئ جدولًا مخصصًا لرحلتك في حائل.',
   },
-  {
-    to: '/booking',
-    icon: '⌖',
-    name: 'Booking',
-    nameAr: 'الحجوزات',
-    description: 'Book tourism services from one place.',
-    descriptionAr: 'احجز الخدمات السياحية من مكان واحد.',
-  },
 ] as const;
 
 export default function SmartExperiencePanel({ onNavigate }: NavigationPanelProps) {

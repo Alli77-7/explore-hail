@@ -23,9 +23,10 @@ const mobileGroups = [
     links: [
       { to: '/booking?category=hotel', label: 'Hotels', labelAr: 'فنادق' },
       { to: '/booking?category=restaurant', label: 'Restaurants', labelAr: 'مطاعم' },
-      { to: '/booking?category=cafe', label: 'Cafes', labelAr: 'مقاهٍ' },
+      { to: '/booking?category=cafe', label: 'Cafes', labelAr: 'مقاهي' },
       { to: '/booking?category=tour', label: 'Tours & Reserves', labelAr: 'جولات ومحميات' },
       { to: '/booking?category=cars', label: 'Trip Cars', labelAr: 'سيارات الرحلات' },
+      { to: '/booking-status', label: 'Track booking', labelAr: 'تتبع الحجز' },
     ],
   },
   {
@@ -34,8 +35,6 @@ const mobileGroups = [
     links: [
       { to: '/translation', label: 'AI Translation', labelAr: 'ترجمة النقوش' },
       { to: '/trip-planner', label: 'Trip Planner', labelAr: 'مخطط الرحلات' },
-      { to: '/booking', label: 'Booking', labelAr: 'الحجوزات' },
-      { to: '/booking-status', label: 'Track booking', labelAr: 'تتبع الحجز' },
     ],
   },
 ];

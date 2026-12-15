@@ -23,7 +23,7 @@ const categoryNames: Record<string, [string, string]> = {
   cars: ["Trip cars and gear", "سيارات وتجهيز رحلات"],
 };
 
-const emptyService = { businessName: "", nameAr: "", category: "tour", contact: "", location: "", price: "", googleMapsUrl: "", description: "", image: null as File | null };
+const emptyService = { businessName: "", nameAr: "", category: "", contact: "", location: "", price: "", googleMapsUrl: "", description: "", image: null as File | null };
 const emptyAccount = { username: "", password: "", businessName: "", nameAr: "", category: "hotel", contact: "", location: "", price: "", googleMapsUrl: "", description: "", linkProviderId: "" };
 type ServiceForm = typeof emptyService;
 type AccountForm = typeof emptyAccount;
@@ -333,7 +333,8 @@ export default function DashboardPage() {
                 <input className="input" dir="ltr" placeholder="Aja Hotel" value={serviceForm.businessName} onChange={(e) => updateService("businessName", e.target.value)} required />
               </Field>
               <Field label={pick("Type", "نوع المنشأة")} required>
-                <select className="input" value={serviceForm.category} onChange={(e) => updateService("category", e.target.value)}>
+                <select className="input" value={serviceForm.category} onChange={(e) => updateService("category", e.target.value)} required>
+                  <option value="" disabled>{pick("Choose the category", "اختر التصنيف")}</option>
                   {categoryOptions}
                 </select>
               </Field>

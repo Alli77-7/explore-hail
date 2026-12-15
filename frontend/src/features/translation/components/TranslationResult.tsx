@@ -7,7 +7,7 @@ import type { LetterCandidate, LetterErrorCode } from '../../../services/inscrip
 import type { TranslationState } from '../translation.types';
 import LetterShape from './LetterShape';
 
-// تحت هذي النسبة ننبّه الزائر إن النتيجة غير مؤكدة
+// تحت هذي النسبة نكتب جنب الثقة إن النتيجة غير مؤكدة
 const LOW_CONFIDENCE = 60;
 
 const formatPercent = (value: number) => `${Math.round(value)}%`;
@@ -138,7 +138,7 @@ export default function TranslationResult({ state, letterImage, onRecrop }: Tran
               <div className="letter-caption">
                 <h2>{pick(`${best.name_en} (${best.arabic})`, `${best.name_ar} (${best.arabic})`)}</h2>
                 <small>
-                  {pick('Transliteration', 'النقحرة')}: <b>{best.translit}</b>
+                  {pick('In Latin letters', 'بالحروف اللاتينية')}: <b>{best.translit}</b>
                 </small>
               </div>
             </div>
@@ -154,16 +154,8 @@ export default function TranslationResult({ state, letterImage, onRecrop }: Tran
           </div>
           <p className="confidence-label">
             {pick('Model confidence', 'ثقة المودل')}: <b>{formatPercent(best.confidence)}</b>
+            {lowConfidence && <span> · {pick('not certain', 'نتيجة غير مؤكدة')}</span>}
           </p>
-
-          {lowConfidence && (
-            <div className="letter-warning" role="alert">
-              {pick(
-                'Low confidence: the model is not sure. Check the closest letters below, or try a clearer photo of one letter.',
-                'الثقة منخفضة: المودل غير متأكد. شف أقرب الحروف تحت، أو جرّب صورة أوضح لحرف واحد.',
-              )}
-            </div>
-          )}
 
           <div className="result-box">
             <small>{pick('Closest next letters', 'أقرب حرفين بعده')}</small>
