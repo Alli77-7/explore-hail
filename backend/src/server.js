@@ -131,13 +131,14 @@ function limitedFields(body) {
 
 const envNumber = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
 const MINUTE = 60 * 1000;
-// Booking requests: 10 per phone and 20 per address in 10 minutes, so a script can't flood a
+// Booking requests: 10 per phone and 100 per address in 10 minutes, so a script can't flood a
 // provider with requests by changing the phone number each time.
 const bookingsPerPhone = createLimiter({ windowMs: 10 * MINUTE, max: 10 });
-const bookingsPerAddress = createLimiter({ windowMs: 10 * MINUTE, max: envNumber('BOOKING_IP_LIMIT', 20) });
-// Phones are not verified, so anyone can type any number: one device or network may only
-// join a few restaurant queues an hour (QUEUE_JOIN_IP_LIMIT, default 6).
-const queueJoins = createLimiter({ windowMs: 60 * MINUTE, max: envNumber('QUEUE_JOIN_IP_LIMIT', 6) });
+const bookingsPerAddress = createLimiter({ windowMs: 10 * MINUTE, max: envNumber('BOOKING_IP_LIMIT', 100) });
+// Phones are not verified, so anyone can type any number: one network has a ceiling on
+// restaurant queue joins an hour (QUEUE_JOIN_IP_LIMIT, default 100). It is per address, not per phone:
+// guests on the same Wi-Fi or mobile carrier share one, so keep it high enough for a busy restaurant.
+const queueJoins = createLimiter({ windowMs: 60 * MINUTE, max: envNumber('QUEUE_JOIN_IP_LIMIT', 100) });
 // A booking is found with its number and the phone. Wrong guesses are counted per address, so
 // nobody can try booking numbers one after another against a phone they know (or the reverse).
 const guestLookupMisses = createLimiter({ windowMs: 15 * MINUTE, max: envNumber('LOOKUP_FAIL_LIMIT', 20) });
@@ -428,7 +429,7 @@ app.post(["/api/bookings", "/api/booking"], async (req, res) => {
         if (isRestaurant && !provider.queue_open) return fail(409, { code: "QUEUE_CLOSED", error: "There is no waiting list right now; walk straight in" });
         if (isRestaurant && !saudiMobile(phone)) return fail(400, { code: "INVALID_PHONE", error: "Enter a Saudi mobile number (05XXXXXXXX)" });
         if (isRestaurant && queueJoins.blocked(req.ip)) {
-            return fail(429, { code: "TOO_MANY_JOINS", error: "Too many waiting lists joined from this device. Please try again later." });
+            return fail(429, { code: "TOO_MANY_JOINS", error: "Too many waiting lists joined from this network. Please try again later." });
         }
         if (isHotel && (!hasStay || !Object.hasOwn(ROOM_PRICES, roomType))) return fail(400, { error: "Hotel stay details are required" });
         if (!isHotel && hasStay) return fail(400, { error: "Stay dates only apply to hotels" });
