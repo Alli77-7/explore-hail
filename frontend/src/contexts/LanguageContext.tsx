@@ -4,7 +4,8 @@ import type { Language } from '../types';
 import { translations, type TranslationKey } from '../utils/translations';
 import { readStorage, writeStorage } from '../utils/helpers';
 
-const STORAGE_KEY = 'exploreHailLang';
+// المفتاح القديم (exploreHailLang) كان يحفظ الإنجليزي لكل زائر حتى لو ما اختاره، فما نعتمد عليه
+const STORAGE_KEY = 'exploreHailLangChoice';
 
 export interface LanguageContextValue {
   lang: Language;
@@ -19,14 +20,20 @@ export interface LanguageContextValue {
 export const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Language>(() => (readStorage(STORAGE_KEY) === 'ar' ? 'ar' : 'en'));
+  // العربي هو الافتراضي، والإنجليزي لمن اختاره بنفسه
+  const [lang, setCurrentLang] = useState<Language>(() => (readStorage(STORAGE_KEY) === 'en' ? 'en' : 'ar'));
   const isArabic = lang === 'ar';
 
-  // كل ما تتغير اللغة: نحدّث اتجاه الصفحة ونحفظ الاختيار
+  // نحفظ اللغة فقط لما الزائر يختارها من الزر
+  const setLang = (next: Language) => {
+    setCurrentLang(next);
+    writeStorage(STORAGE_KEY, next);
+  };
+
+  // كل ما تتغير اللغة: نحدّث لغة الصفحة واتجاهها
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = isArabic ? 'rtl' : 'ltr';
-    writeStorage(STORAGE_KEY, lang);
   }, [lang, isArabic]);
 
   const value: LanguageContextValue = {
